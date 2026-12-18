@@ -1,57 +1,57 @@
 /**
- * Colorimetry & Color Science Engine
- * Implements CIE XYZ, xyY, u'v', L*a*b*, CIEDE2000 (ΔE2000), CCT/Δuv,
- * gamut coverage polygon intersection, and CGATS .ti3 / CSV / JSON export.
+ * [Model Layer] Colorimetry & Color Science Engine (Pure TypeScript)
+ * Implements CIE XYZ, xyY, L*a*b*, CIEDE2000 (ΔE2000), CCT/Δuv,
+ * polygon-clipped gamut coverage, and CGATS .ti3 / CSV / JSON export.
  */
 
-export const COLOR_SPACES = {
+import type {
+  CctInfo,
+  ColorSpaceDefinition,
+  ColorSpaceId,
+  GammaMode,
+  GamutMetrics,
+  LabColor,
+  MeasurementReport,
+  RgbTuple,
+  XyPoint,
+  XyY,
+  XyzTuple,
+} from './types';
+
+export const COLOR_SPACES: Record<ColorSpaceId, ColorSpaceDefinition> = {
   srgb: {
     id: 'srgb',
     name: 'sRGB / Rec.709',
-    primaries: {
-      r: [0.6400, 0.3300],
-      g: [0.3000, 0.6000],
-      b: [0.1500, 0.0600],
-    },
-    white: [0.3127, 0.3290], // D65
+    primaries: { r: [0.6400, 0.3300], g: [0.3000, 0.6000], b: [0.1500, 0.0600] },
+    white: [0.3127, 0.3290],
     whiteXYZ: [0.95047, 1.00000, 1.08883],
   },
   p3: {
     id: 'p3',
     name: 'Display P3 (D65)',
-    primaries: {
-      r: [0.6800, 0.3200],
-      g: [0.2650, 0.6900],
-      b: [0.1500, 0.0600],
-    },
+    primaries: { r: [0.6800, 0.3200], g: [0.2650, 0.6900], b: [0.1500, 0.0600] },
     white: [0.3127, 0.3290],
     whiteXYZ: [0.95047, 1.00000, 1.08883],
   },
   rec2020: {
     id: 'rec2020',
     name: 'Rec.2020 (UHDTV)',
-    primaries: {
-      r: [0.7080, 0.2920],
-      g: [0.1700, 0.7970],
-      b: [0.1310, 0.0460],
-    },
+    primaries: { r: [0.7080, 0.2920], g: [0.1700, 0.7970], b: [0.1310, 0.0460] },
     white: [0.3127, 0.3290],
     whiteXYZ: [0.95047, 1.00000, 1.08883],
   },
   adobeRgb: {
     id: 'adobeRgb',
     name: 'Adobe RGB (1998)',
-    primaries: {
-      r: [0.6400, 0.3300],
-      g: [0.2100, 0.7100],
-      b: [0.1500, 0.0600],
-    },
+    primaries: { r: [0.6400, 0.3300], g: [0.2100, 0.7100], b: [0.1500, 0.0600] },
     white: [0.3127, 0.3290],
     whiteXYZ: [0.95047, 1.00000, 1.08883],
   },
 };
 
-function invert3x3(m) {
+type Mat3 = [XyzTuple, XyzTuple, XyzTuple];
+
+function invert3x3(m: Mat3): Mat3 {
   const [a, b, c] = m[0];
   const [d, e, f] = m[1];
   const [g, h, i] = m[2];
@@ -72,7 +72,7 @@ function invert3x3(m) {
   ];
 }
 
-function mulMatVec(m, v) {
+function mulMatVec(m: Mat3, v: XyzTuple): XyzTuple {
   return [
     m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
     m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
@@ -80,15 +80,14 @@ function mulMatVec(m, v) {
   ];
 }
 
-/** Build RGB-to-XYZ 3x3 matrix from primaries and white point */
-export function buildRgbToXyzMatrix(spaceKey = 'srgb') {
-  const cs = COLOR_SPACES[spaceKey] || COLOR_SPACES.srgb;
+export function buildRgbToXyzMatrix(spaceKey: ColorSpaceId = 'srgb'): Mat3 {
+  const cs = COLOR_SPACES[spaceKey] ?? COLOR_SPACES.srgb;
   const { r, g, b } = cs.primaries;
   const xr = r[0] / r[1], yr = 1, zr = (1 - r[0] - r[1]) / r[1];
   const xg = g[0] / g[1], yg = 1, zg = (1 - g[0] - g[1]) / g[1];
   const xb = b[0] / b[1], yb = 1, zb = (1 - b[0] - b[1]) / b[1];
 
-  const M = [
+  const M: Mat3 = [
     [xr, xg, xb],
     [yr, yg, yb],
     [zr, zg, zb],
@@ -102,7 +101,7 @@ export function buildRgbToXyzMatrix(spaceKey = 'srgb') {
   ];
 }
 
-export function eotf(v, gammaMode = 'srgb') {
+export function eotf(v: number, gammaMode: GammaMode = 'srgb'): number {
   const x = Math.max(0, Math.min(1, v));
   if (gammaMode === 'srgb') {
     return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
@@ -111,41 +110,34 @@ export function eotf(v, gammaMode = 'srgb') {
   return Math.pow(x, g);
 }
 
-export function oetfSrgb(lin) {
+export function oetfSrgb(lin: number): number {
   const x = Math.max(0, Math.min(1, lin));
   return x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
 }
 
-/** Convert 8-bit RGB [0..255] to target relative XYZ (Y in 0..1) or absolute cd/m² */
-export function rgbToTargetXYZ(r, g, b, spaceKey = 'srgb', gammaMode = 'srgb', peakY = 1.0) {
+export function rgbToTargetXYZ(
+  r: number,
+  g: number,
+  b: number,
+  spaceKey: ColorSpaceId = 'srgb',
+  gammaMode: GammaMode = 'srgb',
+  peakY = 1.0
+): XyzTuple {
   const M = buildRgbToXyzMatrix(spaceKey);
-  const lin = [eotf(r / 255, gammaMode), eotf(g / 255, gammaMode), eotf(b / 255, gammaMode)];
+  const lin: XyzTuple = [eotf(r / 255, gammaMode), eotf(g / 255, gammaMode), eotf(b / 255, gammaMode)];
   const [X, Y, Z] = mulMatVec(M, lin);
   return [X * peakY, Y * peakY, Z * peakY];
 }
 
-/** Convert absolute or relative XYZ to displayable sRGB hex for visual swatch comparison */
-export function xyzToSrgbHex(X, Y, Z, peakY = 1.0) {
-  const scale = peakY > 0 ? 1 / peakY : 1;
-  const x = X * scale, y = Y * scale, z = Z * scale;
-  const rLin =  3.2404542 * x - 1.5371385 * y - 0.4985314 * z;
-  const gLin = -0.9692660 * x + 1.8760108 * y + 0.0415560 * z;
-  const bLin =  0.0556434 * x - 0.2040259 * y + 1.0572252 * z;
-  const R = Math.round(oetfSrgb(rLin) * 255);
-  const G = Math.round(oetfSrgb(gLin) * 255);
-  const B = Math.round(oetfSrgb(bLin) * 255);
-  return rgbToHex(R, G, B);
-}
-
-export function rgbToHex(r, g, b) {
-  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+export function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
   return '#' + [clamp(r), clamp(g), clamp(b)]
     .map((v) => v.toString(16).padStart(2, '0'))
     .join('')
     .toUpperCase();
 }
 
-export function hexToRgb(hex) {
+export function hexToRgb(hex: string): RgbTuple {
   const clean = String(hex || '').replace('#', '').trim();
   if (clean.length === 3) {
     return [
@@ -159,25 +151,34 @@ export function hexToRgb(hex) {
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
-/** XYZ -> CIE xyY */
-export function xyzToXyY(X, Y, Z) {
+export function xyzToSrgbHex(X: number, Y: number, Z: number, peakY = 1.0): string {
+  const scale = peakY > 0 ? 1 / peakY : 1;
+  const x = X * scale, y = Y * scale, z = Z * scale;
+  const rLin =  3.2404542 * x - 1.5371385 * y - 0.4985314 * z;
+  const gLin = -0.9692660 * x + 1.8760108 * y + 0.0415560 * z;
+  const bLin =  0.0556434 * x - 0.2040259 * y + 1.0572252 * z;
+  return rgbToHex(
+    Math.round(oetfSrgb(rLin) * 255),
+    Math.round(oetfSrgb(gLin) * 255),
+    Math.round(oetfSrgb(bLin) * 255)
+  );
+}
+
+export function xyzToXyY(X: number, Y: number, Z: number): XyY {
   const sum = X + Y + Z;
   if (sum <= 1e-9) return { x: 0.3127, y: 0.3290, Y: 0 };
   return { x: X / sum, y: Y / sum, Y };
 }
 
-/** XYZ -> CIE 1976 u'v' */
-export function xyzToUv(X, Y, Z) {
-  const denom = X + 15 * Y + 3 * Z;
-  if (denom <= 1e-9) return { u: 0.1978, v: 0.4683 };
-  return { u: (4 * X) / denom, v: (9 * Y) / denom };
-}
-
-/** XYZ -> CIE L*a*b* relative to reference white XYZ */
-export function xyzToLab(X, Y, Z, whiteXYZ = COLOR_SPACES.srgb.whiteXYZ) {
+export function xyzToLab(
+  X: number,
+  Y: number,
+  Z: number,
+  whiteXYZ: XyzTuple = COLOR_SPACES.srgb.whiteXYZ
+): LabColor {
   const eps = 216 / 24389;
   const kappa = 24389 / 27;
-  const f = (t) => (t > eps ? Math.cbrt(t) : (kappa * t + 16) / 116);
+  const f = (t: number) => (t > eps ? Math.cbrt(t) : (kappa * t + 16) / 116);
   const fx = f(Math.max(0, X) / whiteXYZ[0]);
   const fy = f(Math.max(0, Y) / whiteXYZ[1]);
   const fz = f(Math.max(0, Z) / whiteXYZ[2]);
@@ -188,8 +189,7 @@ export function xyzToLab(X, Y, Z, whiteXYZ = COLOR_SPACES.srgb.whiteXYZ) {
   };
 }
 
-/** Exact CIEDE2000 (ΔE2000) color difference */
-export function deltaE2000(lab1, lab2) {
+export function deltaE2000(lab1: LabColor, lab2: LabColor): number {
   const { L: L1, a: a1, b: b1 } = lab1;
   const { L: L2, a: a2, b: b2 } = lab2;
   const rad2deg = 180 / Math.PI;
@@ -206,7 +206,7 @@ export function deltaE2000(lab1, lab2) {
   const C1p = Math.hypot(a1p, b1);
   const C2p = Math.hypot(a2p, b2);
 
-  const hp = (b, ap) => {
+  const hp = (b: number, ap: number) => {
     if (b === 0 && ap === 0) return 0;
     const h = Math.atan2(b, ap) * rad2deg;
     return h >= 0 ? h : h + 360;
@@ -259,18 +259,18 @@ export function deltaE2000(lab1, lab2) {
   return Math.sqrt(termL * termL + termC * termC + termH * termH + RT * termC * termH);
 }
 
-/** Correlated Color Temperature (CCT in K) & Δuv (McCamy + Planckian u'v' approximation) */
-export function xyToCCT(x, y) {
+export function xyToCCT(x: number, y: number): CctInfo {
   const n = (x - 0.3320) / (0.1858 - y);
   const cct = 449 * n * n * n + 3525 * n * n + 6823.3 * n + 5520.33;
-  // Approximate Δuv relative to CIE 1960 UCS Planckian locus (Krystek)
   const u = (4 * x) / (-2 * x + 12 * y + 3);
   const v = (6 * y) / (-2 * x + 12 * y + 3);
   const T = Math.max(1000, Math.min(25000, cct));
-  const u0 = (0.860117757 + 1.54118254e-4 * T + 1.28641212e-7 * T * T) /
-             (1 + 8.42420235e-4 * T + 7.08145163e-7 * T * T);
-  const v0 = (0.317398726 + 4.22806245e-5 * T + 4.20481691e-8 * T * T) /
-             (1 - 2.89741816e-5 * T + 1.61456053e-7 * T * T);
+  const u0 =
+    (0.860117757 + 1.54118254e-4 * T + 1.28641212e-7 * T * T) /
+    (1 + 8.42420235e-4 * T + 7.08145163e-7 * T * T);
+  const v0 =
+    (0.317398726 + 4.22806245e-5 * T + 4.20481691e-8 * T * T) /
+    (1 - 2.89741816e-5 * T + 1.61456053e-7 * T * T);
   const duv = Math.sign(v - v0) * Math.hypot(u - u0, v - v0);
   return {
     cct: Math.round(Math.max(1000, Math.min(25000, cct))),
@@ -278,9 +278,8 @@ export function xyToCCT(x, y) {
   };
 }
 
-/** Sutherland-Hodgman polygon clipping & shoelace area for exact CIE 1931 xy gamut coverage % */
-function polygonArea(poly) {
-  if (!poly || poly.length < 3) return 0;
+function polygonArea(poly: XyPoint[]): number {
+  if (poly.length < 3) return 0;
   let area = 0;
   for (let i = 0; i < poly.length; i++) {
     const [x1, y1] = poly[i];
@@ -290,7 +289,7 @@ function polygonArea(poly) {
   return Math.abs(area) / 2;
 }
 
-function clipPolygon(subject, clip) {
+function clipPolygon(subject: XyPoint[], clip: XyPoint[]): XyPoint[] {
   let output = subject.slice();
   for (let i = 0; i < clip.length; i++) {
     const cp1 = clip[i];
@@ -298,11 +297,11 @@ function clipPolygon(subject, clip) {
     const input = output;
     output = [];
     if (input.length === 0) break;
-    const inside = (p) =>
+    const inside = (p: XyPoint) =>
       (cp2[0] - cp1[0]) * (p[1] - cp1[1]) - (cp2[1] - cp1[1]) * (p[0] - cp1[0]) >= 0;
-    const intersect = (s, e) => {
-      const dc = [cp1[0] - cp2[0], cp1[1] - cp2[1]];
-      const dp = [s[0] - e[0], s[1] - e[1]];
+    const intersect = (s: XyPoint, e: XyPoint): XyPoint => {
+      const dc: XyPoint = [cp1[0] - cp2[0], cp1[1] - cp2[1]];
+      const dp: XyPoint = [s[0] - e[0], s[1] - e[1]];
       const n1 = cp1[0] * cp2[1] - cp1[1] * cp2[0];
       const n2 = s[0] * e[1] - s[1] * e[0];
       const denom = dc[0] * dp[1] - dc[1] * dp[0];
@@ -323,14 +322,17 @@ function clipPolygon(subject, clip) {
   return output;
 }
 
-function ensureCCW(tri) {
+function ensureCCW(tri: [XyPoint, XyPoint, XyPoint]): XyPoint[] {
   const [a, b, c] = tri;
   const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  return cross >= 0 ? tri : [a, c, b];
+  return cross >= 0 ? [a, b, c] : [a, c, b];
 }
 
-export function computeGamutCoverage(measuredTri, refSpaceKey = 'srgb') {
-  const cs = COLOR_SPACES[refSpaceKey] || COLOR_SPACES.srgb;
+export function computeGamutCoverage(
+  measuredTri: [XyPoint, XyPoint, XyPoint],
+  refSpaceKey: ColorSpaceId = 'srgb'
+): GamutMetrics {
+  const cs = COLOR_SPACES[refSpaceKey] ?? COLOR_SPACES.srgb;
   const refTri = ensureCCW([cs.primaries.r, cs.primaries.g, cs.primaries.b]);
   const measTri = ensureCCW(measuredTri);
   const inter = clipPolygon(measTri, refTri);
@@ -343,8 +345,7 @@ export function computeGamutCoverage(measuredTri, refSpaceKey = 'srgb') {
   };
 }
 
-/** Approximate visible wavelength (380..730 nm) to CSS RGB for SPD charts */
-export function wavelengthToCss(wl) {
+export function wavelengthToCss(wl: number): string {
   let r = 0, g = 0, b = 0;
   if (wl >= 380 && wl < 440) { r = -(wl - 440) / 60; b = 1; }
   else if (wl >= 440 && wl < 490) { g = (wl - 440) / 50; b = 1; }
@@ -354,17 +355,15 @@ export function wavelengthToCss(wl) {
   else if (wl >= 645 && wl <= 780) { r = 1; }
 
   let factor = 1.0;
-  if (wl >= 380 && wl < 420) factor = 0.3 + 0.7 * (wl - 380) / 40;
-  else if (wl > 700 && wl <= 780) factor = 0.3 + 0.7 * (780 - wl) / 80;
+  if (wl >= 380 && wl < 420) factor = 0.3 + (0.7 * (wl - 380)) / 40;
+  else if (wl > 700 && wl <= 780) factor = 0.3 + (0.7 * (780 - wl)) / 80;
 
-  const gamma = 0.8;
-  const ch = (c) => Math.round(255 * Math.pow(Math.max(0, c * factor), gamma));
+  const ch = (c: number) => Math.round(255 * Math.pow(Math.max(0, c * factor), 0.8));
   return `rgb(${ch(r)}, ${ch(g)}, ${ch(b)})`;
 }
 
-/** Generate ArgyllCMS CGATS .ti3 file content */
-export function exportToTi3(report) {
-  const hasSpec = report.patches.some((p) => p.measured.spectrum && p.measured.spectrum.values?.length > 0);
+export function exportToTi3(report: MeasurementReport): string {
+  const hasSpec = report.patches.some((p) => (p.measured.spectrum?.values?.length ?? 0) > 0);
   const lines = [
     'CTI3   ',
     '',
@@ -388,15 +387,14 @@ export function exportToTi3(report) {
     const [r, g, b] = p.rgb;
     const { X, Y, Z } = p.measured;
     lines.push(
-      `${idx + 1} ${(r / 255 * 100).toFixed(4)} ${(g / 255 * 100).toFixed(4)} ${(b / 255 * 100).toFixed(4)} ${X.toFixed(4)} ${Y.toFixed(4)} ${Z.toFixed(4)}`
+      `${idx + 1} ${((r / 255) * 100).toFixed(4)} ${((g / 255) * 100).toFixed(4)} ${((b / 255) * 100).toFixed(4)} ${X.toFixed(4)} ${Y.toFixed(4)} ${Z.toFixed(4)}`
     );
   });
   lines.push('END_DATA');
   return lines.join('\n');
 }
 
-/** Generate CSV export */
-export function exportToCsv(report) {
+export function exportToCsv(report: MeasurementReport): string {
   const headers = [
     'Index', 'Name', 'Hex', 'R', 'G', 'B',
     'Target_L', 'Target_a', 'Target_b',

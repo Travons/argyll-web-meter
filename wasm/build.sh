@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ARGYLL_DIR="${ARGYLL_DIR:-/home/antigravity/Travons/Argyll}"
-OUT_DIR="$(cd "$(dirname "$0")/.." && pwd)/docs/wasm"
+OUT_DIR="$(cd "$(dirname "$0")/.." && pwd)/public/wasm"
 WASM_SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 mkdir -p "$OUT_DIR"

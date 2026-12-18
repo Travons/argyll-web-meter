@@ -1,8 +1,10 @@
 /**
- * Standard Display Calibration & Verification Color Sequences
+ * [Model Layer] Standard Display Calibration & Verification Color Sequences
  */
 
-export const SEQUENCE_PRESETS = {
+import type { SequencePreset } from './types';
+
+export const SEQUENCE_PRESETS: Record<string, SequencePreset> = {
   calibration_standard: {
     id: 'calibration_standard',
     name: '标准显示校验序列（11 级灰阶 + RGBCMY）',

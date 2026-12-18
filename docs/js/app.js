@@ -515,10 +515,65 @@ function init() {
     serialSel.appendChild(opt);
   });
 
-  // Render full supported instruments catalog table
+  // Populate brand filter options & wire interactive catalog filtering
   const catalogBody = $('catalog-table-body');
-  if (catalogBody) {
-    catalogBody.innerHTML = SUPPORTED_CATALOG.map((item) => {
+  const catalogSearch = $('catalog-search');
+  const catalogProto = $('catalog-filter-proto');
+  const catalogKind = $('catalog-filter-kind');
+  const catalogBrand = $('catalog-filter-brand');
+  const catalogCount = $('catalog-match-count');
+  const catalogReset = $('btn-catalog-reset');
+
+  if (catalogBrand) {
+    const brands = Array.from(new Set(SUPPORTED_CATALOG.map((item) => item.brand)));
+    brands.forEach((b) => {
+      const opt = document.createElement('option');
+      opt.value = b;
+      opt.textContent = b;
+      catalogBrand.appendChild(opt);
+    });
+  }
+
+  function renderCatalogTable() {
+    if (!catalogBody) return;
+    const q = (catalogSearch?.value || '').trim().toLowerCase();
+    const proto = catalogProto?.value || '';
+    const kind = catalogKind?.value || '';
+    const brand = catalogBrand?.value || '';
+    const hasFilter = Boolean(q || proto || kind || brand);
+
+    const filtered = SUPPORTED_CATALOG.filter((item) => {
+      if (proto && item.proto !== proto) return false;
+      if (kind && !item.kind.includes(kind)) return false;
+      if (brand && item.brand !== brand) return false;
+      if (q) {
+        const hay = `${item.brand} ${item.models} ${item.kind} ${item.proto} ${item.vidPid} ${item.note} ${item.spectral ? '380-730nm 光谱' : 'xyz'}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (catalogCount) {
+      catalogCount.textContent = hasFilter
+        ? `已匹配 ${filtered.length} / ${SUPPORTED_CATALOG.length} 项`
+        : `共 ${SUPPORTED_CATALOG.length} 项`;
+    }
+    if (catalogReset) {
+      catalogReset.style.display = hasFilter ? 'inline-flex' : 'none';
+    }
+
+    if (filtered.length === 0) {
+      catalogBody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align:center;padding:28px 12px;color:var(--ink-muted);">
+            没有匹配当前筛选条件的仪器，请尝试调整关键词或点击「重置筛选」。
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    catalogBody.innerHTML = filtered.map((item) => {
       const pillCls =
         item.proto === 'WebHID' ? 'proto-hid' :
         item.proto === 'WebUSB' ? 'proto-usb' : 'proto-ser';
@@ -529,12 +584,26 @@ function init() {
           <td>${item.kind}</td>
           <td><span class="proto-pill ${pillCls}">${item.proto}</span></td>
           <td class="mono">${item.vidPid}</td>
-          <td>${item.spectral ? '380–730nm' : 'XYZ'}</td>
+          <td style="white-space:nowrap;">${item.spectral ? '380–730nm' : 'XYZ'}</td>
           <td style="color:var(--ink-secondary);">${item.note}</td>
         </tr>
       `;
     }).join('');
   }
+
+  catalogSearch?.addEventListener('input', renderCatalogTable);
+  catalogProto?.addEventListener('change', renderCatalogTable);
+  catalogKind?.addEventListener('change', renderCatalogTable);
+  catalogBrand?.addEventListener('change', renderCatalogTable);
+  catalogReset?.addEventListener('click', () => {
+    if (catalogSearch) catalogSearch.value = '';
+    if (catalogProto) catalogProto.value = '';
+    if (catalogKind) catalogKind.value = '';
+    if (catalogBrand) catalogBrand.value = '';
+    renderCatalogTable();
+  });
+
+  renderCatalogTable();
 
   // Device connection buttons
   $('btn-connect-webhid').addEventListener('click', async () => {

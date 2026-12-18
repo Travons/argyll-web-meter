@@ -353,6 +353,29 @@ html, body {
   margin-top: 20px;
 }
 
+.catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.catalog-search {
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+
+.catalog-select {
+  width: auto;
+  min-width: 142px;
+  flex: 0 1 auto;
+}
+
 .proto-pill {
   display: inline-block;
   font-family: var(--font-mono);

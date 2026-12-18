@@ -170,7 +170,25 @@
       <div class="panel catalog-panel">
         <div class="panel-title">
           <span>ArgyllCMS v3.5.0 浏览器全量支持仪器清单（16 个驱动家族 · 30+ 型号）</span>
-          <span style="font-size:11.5px;color:var(--ink-muted);">需桌面版 Chrome / Edge（HTTPS）</span>
+          <span id="catalog-match-count" class="mono" style="font-size:11.5px;color:var(--ink-muted);">共 15 项</span>
+        </div>
+        <div class="catalog-filters" role="search" aria-label="筛选支持仪器清单">
+          <input id="catalog-search" class="input catalog-search" type="search" placeholder="搜索型号、品牌、VID:PID 或说明（如 i1、Spyder、JETI、0765）..." />
+          <select id="catalog-filter-proto" class="select catalog-select" aria-label="按浏览器接口筛选">
+            <option value="">全部接口</option>
+            <option value="WebHID">WebHID（免换驱动）</option>
+            <option value="WebUSB">WebUSB</option>
+            <option value="Web Serial">Web Serial（串口）</option>
+          </select>
+          <select id="catalog-filter-kind" class="select catalog-select" aria-label="按仪器类型筛选">
+            <option value="">全部类型</option>
+            <option value="色度计">色度计</option>
+            <option value="光谱">光谱仪 / 光谱辐射计</option>
+          </select>
+          <select id="catalog-filter-brand" class="select catalog-select" aria-label="按品牌筛选">
+            <option value="">全部品牌</option>
+          </select>
+          <button id="btn-catalog-reset" class="btn btn-sm" type="button" style="display:none;">重置筛选</button>
         </div>
         <div class="table-wrap">
           <table class="report-table">

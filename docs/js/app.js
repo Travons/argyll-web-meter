@@ -592,6 +592,8 @@ function init() {
   }
 
   catalogSearch?.addEventListener('input', renderCatalogTable);
+  catalogSearch?.addEventListener('search', renderCatalogTable);
+  catalogSearch?.addEventListener('compositionend', renderCatalogTable);
   catalogProto?.addEventListener('change', renderCatalogTable);
   catalogKind?.addEventListener('change', renderCatalogTable);
   catalogBrand?.addEventListener('change', renderCatalogTable);

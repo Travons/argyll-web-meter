@@ -469,7 +469,7 @@ export class InstrumentService {
     } catch (err: any) {
       const msg = err?.message || String(err);
       if (/access denied/i.test(msg)) {
-        throw new Error('WebUSB 权限被拒绝：Windows 请使用 Zadig 替换为 WinUSB 驱动；Linux 请配置 udev 规则。');
+        throw new Error('WebUSB 权限被拒绝：Windows 请在右上角「支持清单与指南」中下载并运行「一键 WinUSB 配置工具」；Linux 请配置 udev 规则。');
       }
       if (/claimInterface|unable to claim/i.test(msg)) {
         throw new Error('无法占用 USB 接口：请先关闭正在使用该仪器的官方软件或后台服务（如 X-Rite Device Services）。');

@@ -174,11 +174,24 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
         <ul>
           <li>使用 <strong>WebUSB API</strong> 原始端点通信。</li>
           <li>
-            <strong>Windows（关键）</strong>：WebUSB 要求设备绑定 <strong>WinUSB</strong> 驱动。如系统已安装 X-Rite / Datacolor 官方驱动，请先停止后台服务（如
-            <em>X-Rite Device Services</em>），并用
-            <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将设备驱动替换为 <code>WinUSB</code>。
+            <strong>Windows（关键）</strong>：WebUSB 要求设备绑定系统自带的 <strong>WinUSB</strong> 驱动。推荐直接下载下方专用一键工具（自动识别测色仪白名单，单台一键绑定、多台默认全选且可按需取消，不误伤其他 USB 设备）：
+            <div style="margin:10px 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <a
+                id="btn-download-winusb-tool"
+                class="btn btn-primary btn-sm"
+                href="https://github.com/Travons/argyll-web-meter/releases/download/winusb-latest/WebColorMeter-WinUSB-Setup.exe"
+                target="_blank"
+                rel="noopener"
+                style="text-decoration:none;"
+              >
+                ⬇ 下载 Windows 一键 WinUSB 配置工具 (.exe)
+              </a>
+              <span style="font-size:12px;color:var(--ink-muted);">
+                或手动使用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将设备替换为 <code>WinUSB</code>
+              </span>
+            </div>
           </li>
-          <li><strong>macOS / Linux</strong>：请确保未运行占用设备的官方后台程序；Linux 需配置 <code>udev</code> 规则。</li>
+          <li><strong>macOS / Linux</strong>：免换驱动，只需确保未运行占用设备的官方后台程序；Linux 需配置 <code>udev</code> 规则。</li>
           <li><strong>暗校准</strong>：连接 i1Pro / ColorMunki / SpyderX 等仪器后，建议先放回底座或盖上保护盖点击「执行暗电流/零点校准」。</li>
         </ul>
 

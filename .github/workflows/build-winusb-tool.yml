@@ -1,0 +1,90 @@
+name: Build Windows WinUSB One-Click Installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/winusb-installer/**'
+      - '.github/workflows/build-winusb-tool.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-winusb-exe:
+    runs-on: windows-latest
+    env:
+      WDK_URL: https://go.microsoft.com/fwlink/p/?LinkID=253170
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clone libwdi
+        run: git clone --depth 1 https://github.com/pbatard/libwdi.git third_party/libwdi
+
+      - name: Download & extract WDK WinUSB redistributables
+        shell: cmd
+        run: |
+          mkdir third_party\wdk
+          curl -fL %WDK_URL% -o third_party\wdk-redist.msi
+          msiexec /a %CD%\third_party\wdk-redist.msi /qn TARGETDIR=%CD%\third_party\wdk
+
+      - name: Setup MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build libwdi static library (Release x64)
+        shell: cmd
+        working-directory: third_party/libwdi
+        run: |
+          msbuild libwdi.sln /m /p:Configuration=Release,Platform=x64,BuildMacros="WDK_DIR=\"../wdk/Windows Kits/8.0\""
+
+      - name: Compile WebColorMeter-WinUSB-Setup.exe
+        shell: pwsh
+        run: |
+          $libwdiLib = Get-ChildItem -Path third_party/libwdi -Recurse -Filter "libwdi.lib" | Where-Object { $_.FullName -match "x64\\Release" } | Select-Object -First 1
+          if (-not $libwdiLib) {
+            $libwdiLib = Get-ChildItem -Path third_party/libwdi -Recurse -Filter "libwdi.lib" | Select-Object -First 1
+          }
+          if (-not $libwdiLib) { throw "libwdi.lib not found!" }
+          Write-Host "Using libwdi.lib: $($libwdiLib.FullName)"
+
+          New-Item -ItemType Directory -Force -Path dist-winusb | Out-Null
+          rc /fo dist-winusb/app.res tools/winusb-installer/app.rc
+          if ($LASTEXITCODE -ne 0) { throw "rc.exe failed" }
+
+          cl /nologo /O2 /MT /utf-8 /W3 `
+            /I third_party/libwdi/libwdi `
+            tools/winusb-installer/main.c `
+            dist-winusb/app.res `
+            "$($libwdiLib.FullName)" `
+            setupapi.lib newdev.lib advapi32.lib user32.lib gdi32.lib comctl32.lib shell32.lib ole32.lib `
+            /Fe:dist-winusb/WebColorMeter-WinUSB-Setup.exe `
+            /link /SUBSYSTEM:WINDOWS
+          if ($LASTEXITCODE -ne 0) { throw "cl.exe failed" }
+
+          Get-Item dist-winusb/WebColorMeter-WinUSB-Setup.exe | Select-Object Name, Length
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebColorMeter-WinUSB-Setup
+          path: dist-winusb/WebColorMeter-WinUSB-Setup.exe
+
+      - name: Publish to GitHub Release (winusb-latest)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "winusb-latest"
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist-winusb/WebColorMeter-WinUSB-Setup.exe --clobber
+          } else {
+            gh release create $tag dist-winusb/WebColorMeter-WinUSB-Setup.exe `
+              --title "Windows 一键 WinUSB 驱动配置工具" `
+              --notes "基于 libwdi 构建的轻量原生 Windows 工具，支持为 Web Color Meter 的 16 款 WebUSB 测色仪一键绑定 WinUSB 驱动（单台一键绑定 / 多台默认全选可按需取消）。"
+          }

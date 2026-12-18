@@ -27,9 +27,9 @@ jobs:
       - name: Download & extract WDK WinUSB redistributables
         shell: cmd
         run: |
-          mkdir third_party\wdk
+          mkdir third_party\libwdi\wdk
           curl -fL %WDK_URL% -o third_party\wdk-redist.msi
-          msiexec /a %CD%\third_party\wdk-redist.msi /qn TARGETDIR=%CD%\third_party\wdk
+          msiexec /a %CD%\third_party\wdk-redist.msi /qn TARGETDIR=%CD%\third_party\libwdi\wdk
 
       - name: Setup MSVC x64 environment
         uses: ilammy/msvc-dev-cmd@v1

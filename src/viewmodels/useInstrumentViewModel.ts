@@ -44,6 +44,36 @@ function pushLog(msg: string, level: 'info' | 'warn' | 'err' = 'info'): void {
   if (logs.value.length > 200) logs.value.shift();
 }
 
+export interface BrowserCapabilities {
+  isSecureContext: boolean;
+  webHid: boolean;
+  webUsb: boolean;
+  webSerial: boolean;
+  wasm: boolean;
+  allHardwareSupported: boolean;
+  anyHardwareSupported: boolean;
+}
+
+function detectBrowserCapabilities(): BrowserCapabilities {
+  const isSecureContext = typeof window !== 'undefined' ? Boolean(window.isSecureContext) : false;
+  const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
+  const webHid = Boolean(isSecureContext && nav && 'hid' in nav);
+  const webUsb = Boolean(isSecureContext && nav && 'usb' in nav);
+  const webSerial = Boolean(isSecureContext && nav && 'serial' in nav);
+  const wasm = typeof WebAssembly === 'object';
+  return {
+    isSecureContext,
+    webHid,
+    webUsb,
+    webSerial,
+    wasm,
+    allHardwareSupported: isSecureContext && webHid && webUsb && webSerial && wasm,
+    anyHardwareSupported: isSecureContext && (webHid || webUsb || webSerial),
+  };
+}
+
+const browserCapabilities = detectBrowserCapabilities();
+
 function syncFromModel(): void {
   connectionMode.value = instrumentService.mode;
   instrumentInfo.value = instrumentService.info ? { ...instrumentService.info } : null;
@@ -217,6 +247,7 @@ export function useInstrumentViewModel() {
   }
 
   return {
+    browserCapabilities,
     connectionMode,
     instrumentInfo,
     isCalibrating,

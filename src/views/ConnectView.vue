@@ -50,6 +50,32 @@ async function onImportCcss(e: Event) {
       </div>
     </div>
 
+    <!-- Browser Hardware API Capability Self-Check -->
+    <div
+      id="browser-capability-bar"
+      class="capability-bar"
+      :class="instVm.browserCapabilities.allHardwareSupported ? 'cap-ok' : 'cap-warn'"
+    >
+      <div class="cap-items">
+        <span class="cap-title">浏览器接口检测：</span>
+        <span class="cap-pill" :class="instVm.browserCapabilities.isSecureContext ? 'ok' : 'no'">
+          {{ instVm.browserCapabilities.isSecureContext ? '✓' : '✕' }} HTTPS 安全上下文
+        </span>
+        <span class="cap-pill" :class="instVm.browserCapabilities.webHid ? 'ok' : 'no'">
+          {{ instVm.browserCapabilities.webHid ? '✓' : '✕' }} WebHID
+        </span>
+        <span class="cap-pill" :class="instVm.browserCapabilities.webUsb ? 'ok' : 'no'">
+          {{ instVm.browserCapabilities.webUsb ? '✓' : '✕' }} WebUSB
+        </span>
+        <span class="cap-pill" :class="instVm.browserCapabilities.webSerial ? 'ok' : 'no'">
+          {{ instVm.browserCapabilities.webSerial ? '✓' : '✕' }} Web Serial
+        </span>
+      </div>
+      <div v-if="!instVm.browserCapabilities.allHardwareSupported" class="cap-hint">
+        当前浏览器缺少部分硬件接口，建议使用桌面版 <strong>Chrome / Edge</strong> 并通过 HTTPS 或 localhost 访问；您仍可使用下方「虚拟测色仪」体验完整流程。
+      </div>
+    </div>
+
     <div class="instrument-grid">
       <!-- Card 1: WebHID -->
       <article id="card-webhid" class="instrument-card" :class="{ connected: instVm.connectionMode.value === 'webhid' }">
@@ -67,8 +93,14 @@ async function onImportCcss(e: Event) {
           </ul>
         </div>
         <div class="inst-actions">
-          <button id="btn-connect-webhid" class="btn btn-primary" style="flex:1;" @click="instVm.connectWebHID()">
-            连接 WebHID 色度计
+          <button
+            id="btn-connect-webhid"
+            class="btn btn-primary"
+            style="flex:1;"
+            :disabled="!instVm.browserCapabilities.webHid"
+            @click="instVm.connectWebHID()"
+          >
+            {{ instVm.browserCapabilities.webHid ? '连接 WebHID 色度计' : '当前浏览器不支持 WebHID' }}
           </button>
         </div>
       </article>
@@ -89,8 +121,14 @@ async function onImportCcss(e: Event) {
           </ul>
         </div>
         <div class="inst-actions">
-          <button id="btn-connect-webusb" class="btn btn-primary" style="flex:1;" @click="instVm.connectWebUSB()">
-            连接 WebUSB 仪器
+          <button
+            id="btn-connect-webusb"
+            class="btn btn-primary"
+            style="flex:1;"
+            :disabled="!instVm.browserCapabilities.webUsb"
+            @click="instVm.connectWebUSB()"
+          >
+            {{ instVm.browserCapabilities.webUsb ? '连接 WebUSB 仪器' : '当前浏览器不支持 WebUSB' }}
           </button>
         </div>
       </article>
@@ -112,8 +150,14 @@ async function onImportCcss(e: Event) {
           </div>
         </div>
         <div class="inst-actions">
-          <button id="btn-connect-webserial" class="btn btn-primary" style="flex:1;" @click="instVm.connectWebSerial()">
-            选择串口并连接
+          <button
+            id="btn-connect-webserial"
+            class="btn btn-primary"
+            style="flex:1;"
+            :disabled="!instVm.browserCapabilities.webSerial"
+            @click="instVm.connectWebSerial()"
+          >
+            {{ instVm.browserCapabilities.webSerial ? '选择串口并连接' : '当前浏览器不支持 Web Serial' }}
           </button>
         </div>
       </article>

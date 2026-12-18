@@ -554,7 +554,7 @@ export class InstrumentService {
       family: isSpec ? '虚拟光谱仪 · 380–730nm' : '虚拟色度计 · 三刺激值',
       serial: isSpec ? 'SIM-I1P3-2026001' : 'SIM-I1D3-2026001',
       hasSpectral: isSpec,
-      needsCalibration: false,
+      needsCalibration: isSpec,
       isSimulated: true,
     };
     this.emitLog(`已启动模拟仪器: ${this.info.name}`);

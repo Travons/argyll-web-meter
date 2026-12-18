@@ -35,11 +35,45 @@ const MAX_HISTORY = 10;
 
 const overlayOpen = ref(false);
 const measuring = ref(false);
+const countdownSec = ref(0);
+const paused = ref(false);
 const abortRequested = ref(false);
+const retryRequested = ref(false);
+const skipCountdownRequested = ref(false);
 const statusTitle = ref('准备就绪：请将测色仪紧贴屏幕中央色块');
 const currentPatchHex = ref('#808080');
 const currentIndex = ref(0);
 const totalCount = ref(0);
+
+let resumeWaiters: Array<() => void> = [];
+
+function notifyResumeWaiters(): void {
+  const list = resumeWaiters;
+  resumeWaiters = [];
+  list.forEach((fn) => fn());
+}
+
+function waitWhilePaused(): Promise<void> {
+  if (!paused.value || abortRequested.value || retryRequested.value) {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    resumeWaiters.push(resolve);
+  });
+}
+
+async function sleepInterruptible(ms: number): Promise<void> {
+  const step = 50;
+  let elapsed = 0;
+  while (elapsed < ms) {
+    if (abortRequested.value || paused.value || retryRequested.value || skipCountdownRequested.value) {
+      return;
+    }
+    const chunk = Math.min(step, ms - elapsed);
+    await new Promise<void>((r) => setTimeout(r, chunk));
+    elapsed += chunk;
+  }
+}
 
 const historyReports = ref<MeasurementReport[]>([]);
 const report = ref<MeasurementReport | null>(null);
@@ -249,6 +283,10 @@ export function useMeasurementViewModel() {
     currentPatchHex.value = '#808080';
     currentIndex.value = 0;
     totalCount.value = seqVm.patches.value.length;
+    countdownSec.value = 0;
+    paused.value = false;
+    retryRequested.value = false;
+    skipCountdownRequested.value = false;
     statusTitle.value = '准备就绪：请将测色仪紧贴屏幕中央色块';
     liveTelemetry.patchName = '—';
     liveTelemetry.rgbText = '—';
@@ -260,16 +298,48 @@ export function useMeasurementViewModel() {
 
   function closeOverlay(): void {
     abortRequested.value = true;
+    paused.value = false;
+    countdownSec.value = 0;
+    notifyResumeWaiters();
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
     overlayOpen.value = false;
   }
 
+  function skipCountdown(): void {
+    skipCountdownRequested.value = true;
+  }
+
+  function togglePause(): void {
+    if (!measuring.value || countdownSec.value > 0) return;
+    paused.value = !paused.value;
+    if (paused.value) {
+      statusTitle.value = `已暂停 (${currentIndex.value}/${totalCount.value})：可调整仪器位置或重测当前色块`;
+      showToast('已暂停测量，可调整仪器位置或点击重测当前色块', 'info', 2600);
+    } else {
+      notifyResumeWaiters();
+      showToast('继续测量中...', 'info', 1800);
+    }
+  }
+
+  function retryCurrentPatch(): void {
+    if (!measuring.value || countdownSec.value > 0) return;
+    retryRequested.value = true;
+    showToast(`正在重测色块 #${currentIndex.value}：${liveTelemetry.patchName}`, 'info', 2000);
+    if (paused.value) {
+      paused.value = false;
+      notifyResumeWaiters();
+    }
+  }
+
   async function runSequence(fastSim = false): Promise<void> {
     if (measuring.value) return;
     measuring.value = true;
     abortRequested.value = false;
+    paused.value = false;
+    retryRequested.value = false;
+    skipCountdownRequested.value = false;
 
     const rawResults: Array<{ patch: ColorPatch; measured: RawMeasurement }> = [];
     const list = seqVm.patches.value;
@@ -277,8 +347,29 @@ export function useMeasurementViewModel() {
     const settleMs = fastSim ? 20 : Math.max(50, Math.min(5000, Number(seqVm.settings.settleMs) || 350));
 
     try {
-      for (let i = 0; i < list.length; i++) {
+      // 3-second countdown before first patch (skipped in fastSim demo mode)
+      if (!fastSim) {
+        for (let sec = 3; sec >= 1; sec--) {
+          if (abortRequested.value || skipCountdownRequested.value) break;
+          countdownSec.value = sec;
+          statusTitle.value = `即将开始测量 (${sec}s)：请保持测色仪紧贴屏幕中央`;
+          await sleepInterruptible(1000);
+        }
+        countdownSec.value = 0;
+        skipCountdownRequested.value = false;
+      }
+
+      let i = 0;
+      while (i < list.length) {
         if (abortRequested.value) break;
+
+        if (paused.value) {
+          statusTitle.value = `已暂停 (${i + 1}/${list.length})：${list[i].name}`;
+          await waitWhilePaused();
+          if (abortRequested.value) break;
+        }
+
+        retryRequested.value = false;
         const patch = list[i];
         currentIndex.value = i + 1;
         statusTitle.value = `正在测量 (${i + 1}/${list.length})：${patch.name}`;
@@ -287,20 +378,42 @@ export function useMeasurementViewModel() {
         currentPatchHex.value = patch.hex;
 
         await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-        await new Promise<void>((r) => setTimeout(r, settleMs));
+        await sleepInterruptible(settleMs);
         if (abortRequested.value) break;
+        if (paused.value || retryRequested.value) {
+          retryRequested.value = false;
+          continue;
+        }
 
         const measured = await instrumentService.measurePatch(patch.rgb, {
           colorSpace: seqVm.settings.colorSpace,
           gammaMode: seqVm.settings.gammaMode,
           fastSim,
         });
+        if (abortRequested.value) break;
 
         const xyY = xyzToXyY(measured.X, measured.Y, measured.Z);
         liveTelemetry.lumaText = `${measured.Y.toFixed(2)} cd/m²`;
         liveTelemetry.xyText = `${xyY.x.toFixed(4)}, ${xyY.y.toFixed(4)}`;
 
-        rawResults.push({ patch, measured });
+        if (retryRequested.value) {
+          retryRequested.value = false;
+          continue;
+        }
+
+        rawResults[i] = { patch, measured };
+
+        if (paused.value) {
+          statusTitle.value = `已暂停 (${i + 1}/${list.length})：${patch.name}（可重测当前块或继续）`;
+          await waitWhilePaused();
+          if (abortRequested.value) break;
+          if (retryRequested.value) {
+            retryRequested.value = false;
+            continue;
+          }
+        }
+
+        i++;
       }
 
       if (!abortRequested.value && rawResults.length > 0) {
@@ -324,6 +437,9 @@ export function useMeasurementViewModel() {
       closeOverlay();
     } finally {
       measuring.value = false;
+      countdownSec.value = 0;
+      paused.value = false;
+      retryRequested.value = false;
     }
   }
 
@@ -377,6 +493,8 @@ export function useMeasurementViewModel() {
   return {
     overlayOpen,
     measuring,
+    countdownSec,
+    paused,
     statusTitle,
     currentPatchHex,
     currentIndex,
@@ -390,6 +508,9 @@ export function useMeasurementViewModel() {
     verdictInfo,
     openOverlay,
     closeOverlay,
+    skipCountdown,
+    togglePause,
+    retryCurrentPatch,
     runSequence,
     runQuickDemo,
     selectHistoryReport,

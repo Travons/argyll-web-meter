@@ -499,11 +499,36 @@ function init() {
   });
   $('btn-go-sequence').addEventListener('click', () => switchView('sequence'));
 
-  // Guide modal
-  $('btn-open-guide').addEventListener('click', () => $('guide-modal').classList.add('active'));
-  $('btn-close-guide').addEventListener('click', () => $('guide-modal').classList.remove('active'));
-  $('guide-modal').addEventListener('click', (e) => {
+  // Guide & Supported Catalog modal (2 tabs)
+  function switchModalTab(tabName) {
+    document.querySelectorAll('.modal-tab').forEach((btn) => {
+      const active = btn.dataset.modalTab === tabName;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('.modal-pane').forEach((pane) => {
+      pane.classList.toggle('active', pane.id === `modal-pane-${tabName}`);
+    });
+  }
+
+  function openGuideModal(defaultTab = 'catalog') {
+    switchModalTab(defaultTab);
+    $('guide-modal').classList.add('active');
+  }
+
+  $('btn-open-guide')?.addEventListener('click', () => openGuideModal('catalog'));
+  $('btn-open-catalog')?.addEventListener('click', () => openGuideModal('catalog'));
+  $('btn-close-guide')?.addEventListener('click', () => $('guide-modal').classList.remove('active'));
+  $('guide-modal')?.addEventListener('click', (e) => {
     if (e.target === $('guide-modal')) $('guide-modal').classList.remove('active');
+  });
+  document.querySelectorAll('.modal-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchModalTab(btn.dataset.modalTab));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('guide-modal')?.classList.contains('active')) {
+      $('guide-modal').classList.remove('active');
+    }
   });
 
   // Populate Web Serial driver selector

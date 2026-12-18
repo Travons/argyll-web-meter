@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141619'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2322c55e' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%23ffffff'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/styles.css?v=3.5.3" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.5.4" />
 </head>
 <body>
   <header class="app-header">
@@ -39,7 +39,7 @@
           <span class="status-dot"></span>
           <span id="header-device-text">未连接仪器</span>
         </div>
-        <button id="btn-open-guide" class="btn btn-sm">驱动与连接指南</button>
+        <button id="btn-open-guide" class="btn btn-sm">支持清单与指南</button>
       </div>
     </div>
   </header>
@@ -52,7 +52,8 @@
           <h2>连接测色仪器</h2>
           <p>通过 Chrome WebHID / WebUSB 直接调用编译自 ArgyllCMS v3.5.0 的 WASM 驱动，无需安装桌面代理软件。</p>
         </div>
-        <div style="display:flex;gap:10px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="btn-open-catalog" class="btn">查看完整 30+ 支持仪器</button>
           <button id="btn-go-sequence" class="btn btn-primary">前往配置颜色序列 →</button>
         </div>
       </div>
@@ -164,51 +165,6 @@
           </div>
           <div id="log-console" class="log-console"></div>
         </div>
-      </div>
-
-      <!-- Full Supported Instruments Matrix -->
-      <div class="panel catalog-panel">
-        <div class="panel-title">
-          <span>ArgyllCMS v3.5.0 浏览器全量支持仪器清单（16 个驱动家族 · 30+ 型号）</span>
-          <span id="catalog-match-count" class="mono" style="font-size:11.5px;color:var(--ink-muted);">共 15 项</span>
-        </div>
-        <div class="catalog-filters" role="search" aria-label="筛选支持仪器清单">
-          <input id="catalog-search" class="input catalog-search" type="search" placeholder="搜索型号、品牌、VID:PID 或说明（如 i1、Spyder、JETI、0765）..." />
-          <select id="catalog-filter-proto" class="select catalog-select" aria-label="按浏览器接口筛选">
-            <option value="">全部接口</option>
-            <option value="WebHID">WebHID（免换驱动）</option>
-            <option value="WebUSB">WebUSB</option>
-            <option value="Web Serial">Web Serial（串口）</option>
-          </select>
-          <select id="catalog-filter-kind" class="select catalog-select" aria-label="按仪器类型筛选">
-            <option value="">全部类型</option>
-            <option value="色度计">色度计</option>
-            <option value="光谱">光谱仪 / 光谱辐射计</option>
-          </select>
-          <select id="catalog-filter-brand" class="select catalog-select" aria-label="按品牌筛选">
-            <option value="">全部品牌</option>
-          </select>
-          <button id="btn-catalog-reset" class="btn btn-sm" type="button" style="display:none;">重置筛选</button>
-        </div>
-        <div class="table-wrap">
-          <table class="report-table">
-            <thead>
-              <tr>
-                <th>品牌</th>
-                <th>支持型号</th>
-                <th>类型</th>
-                <th>浏览器接口</th>
-                <th>VID:PID / 端口</th>
-                <th>光谱</th>
-                <th>使用说明</th>
-              </tr>
-            </thead>
-            <tbody id="catalog-table-body"></tbody>
-          </table>
-        </div>
-        <p style="margin:12px 0 0;font-size:12px;color:var(--ink-muted);">
-          注：Datacolor Spyder 2/4/5 因需用户自行从官方软件提取专有固件或校准文件，暂未默认开启；纯反射/条带式纸张测色仪（DTP20/22/41/51、SpectroScan XY、SwatchMate Cube）不支持屏幕发射光测量。
-        </p>
       </div>
     </section>
 
@@ -462,40 +418,99 @@
     </div>
   </div>
 
-  <!-- ===================== DRIVER SETUP GUIDE MODAL ===================== -->
-  <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="驱动与连接指南">
-    <div class="modal-box">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <h3>Chrome 连接爱色丽仪器指南</h3>
+  <!-- ===================== SUPPORTED INSTRUMENTS & DRIVER GUIDE MODAL ===================== -->
+  <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="支持仪器清单与驱动指南">
+    <div class="modal-box modal-wide">
+      <div class="modal-header-row">
+        <div>
+          <h3 style="margin:0;">支持仪器清单与连接指南</h3>
+          <p style="margin:2px 0 0;font-size:12px;color:var(--ink-muted);">ArgyllCMS v3.5.0 WebAssembly · 16 个驱动家族 · 30+ 型号（桌面版 Chrome / Edge HTTPS）</p>
+        </div>
         <button id="btn-close-guide" class="btn btn-sm">关闭</button>
       </div>
-      <p>本工具通过编译自 <strong>ArgyllCMS v3.5.0</strong> 的 WebAssembly 驱动直接与 USB 硬件通信。请使用桌面版 <strong>Chrome / Edge</strong> 并在 <strong>HTTPS</strong> 页面下访问。</p>
 
-      <h4>1. WebHID 色度计（i1Display Pro / Plus / ColorChecker、Huey、ColorHug）</h4>
-      <ul>
-        <li>使用 <strong>WebHID API</strong>，<strong>Windows / macOS</strong> 插上即可直接点击连接，无需更换任何系统驱动。</li>
-        <li><strong>Linux</strong>：如遇权限拒绝，请添加 udev 规则赋予对应 VID:PID 普通用户读写权限。</li>
-      </ul>
+      <div class="modal-tabs" role="tablist">
+        <button id="modal-tab-catalog" class="modal-tab active" role="tab" aria-selected="true" data-modal-tab="catalog">
+          支持仪器清单（30+ 型号）
+        </button>
+        <button id="modal-tab-guide" class="modal-tab" role="tab" aria-selected="false" data-modal-tab="guide">
+          驱动与连接指南
+        </button>
+      </div>
 
-      <h4>2. WebUSB 光谱仪与色度计（i1Pro 1/2/3、ColorMunki、SpyderX/X2/2024/3、DTP94、EX1 等）</h4>
-      <ul>
-        <li>使用 <strong>WebUSB API</strong> 原始端点通信。</li>
-        <li><strong>Windows（关键）</strong>：WebUSB 要求设备绑定 <strong>WinUSB</strong> 驱动。如系统已安装 X-Rite / Datacolor 官方驱动，请先停止后台服务（如 <em>X-Rite Device Services</em>），并用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将设备驱动替换为 <code>WinUSB</code>。</li>
-        <li><strong>macOS / Linux</strong>：请确保未运行占用设备的官方后台程序；Linux 需配置 <code>udev</code> 规则。</li>
-        <li><strong>暗校准</strong>：连接 i1Pro / ColorMunki / SpyderX 等仪器后，建议先放回底座或盖上保护盖点击「执行暗电流/零点校准」。</li>
-      </ul>
+      <!-- Tab 1: Supported Instruments Catalog -->
+      <div id="modal-pane-catalog" class="modal-pane active" role="tabpanel">
+        <div class="catalog-filters" role="search" aria-label="筛选支持仪器清单">
+          <input id="catalog-search" class="input catalog-search" type="search" placeholder="搜索型号、品牌、VID:PID 或说明（如 i1、Spyder、JETI、0765）..." />
+          <select id="catalog-filter-proto" class="select catalog-select" aria-label="按浏览器接口筛选">
+            <option value="">全部接口</option>
+            <option value="WebHID">WebHID（免换驱动）</option>
+            <option value="WebUSB">WebUSB</option>
+            <option value="Web Serial">Web Serial（串口）</option>
+          </select>
+          <select id="catalog-filter-kind" class="select catalog-select" aria-label="按仪器类型筛选">
+            <option value="">全部类型</option>
+            <option value="色度计">色度计</option>
+            <option value="光谱">光谱仪 / 光谱辐射计</option>
+          </select>
+          <select id="catalog-filter-brand" class="select catalog-select" aria-label="按品牌筛选">
+            <option value="">全部品牌</option>
+          </select>
+          <button id="btn-catalog-reset" class="btn btn-sm" type="button" style="display:none;">重置筛选</button>
+          <span id="catalog-match-count" class="mono" style="font-size:11.5px;color:var(--ink-muted);margin-left:auto;">共 15 项</span>
+        </div>
 
-      <h4>3. Web Serial 串口仪器（JETI specbos/spectraval、Klein K10-A、Spectrolino）</h4>
-      <ul>
-        <li>使用 <strong>Web Serial API</strong>，通过 FTDI 虚拟串口（VCP）或蓝牙串口直接通信，<strong>无需替换 WinUSB 驱动</strong>。</li>
-        <li>连接时请先在下拉框中选择对应仪器型号，再在浏览器弹窗中选择对应 COM / tty 串口。</li>
-      </ul>
+        <div class="modal-table-scroll">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>品牌</th>
+                <th>支持型号</th>
+                <th>类型</th>
+                <th>浏览器接口</th>
+                <th>VID:PID / 端口</th>
+                <th>光谱</th>
+                <th>使用说明</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-table-body"></tbody>
+          </table>
+        </div>
+        <p style="margin:10px 0 0;font-size:12px;color:var(--ink-muted);">
+          注：Datacolor Spyder 2/4/5 因需用户自行从官方软件提取专有固件或校准文件，暂未默认开启；纯反射/条带式纸张测色仪（DTP20/22/41/51、SpectroScan XY、SwatchMate Cube）不支持屏幕发射光测量。
+        </p>
+      </div>
 
-      <h4>3. 开源许可说明</h4>
-      <p>本项目的底层仪器驱动编译自 <a href="http://www.argyllcms.com/" target="_blank" rel="noopener">ArgyllCMS v3.5.0</a>，遵循 <strong>AGPL-3.0</strong> 开源协议。</p>
+      <!-- Tab 2: Driver & Connection Guide -->
+      <div id="modal-pane-guide" class="modal-pane" role="tabpanel">
+        <p style="margin-top:0;">本工具通过编译自 <strong>ArgyllCMS v3.5.0</strong> 的 WebAssembly 驱动直接与 USB / 串口硬件通信。请使用桌面版 <strong>Chrome / Edge</strong> 并在 <strong>HTTPS</strong> 页面下访问。</p>
+
+        <h4>1. WebHID 色度计（i1Display Pro / Plus / ColorChecker、Huey、ColorHug）</h4>
+        <ul>
+          <li>使用 <strong>WebHID API</strong>，<strong>Windows / macOS</strong> 插上即可直接点击连接，无需更换任何系统驱动。</li>
+          <li><strong>Linux</strong>：如遇权限拒绝，请添加 udev 规则赋予对应 VID:PID 普通用户读写权限。</li>
+        </ul>
+
+        <h4>2. WebUSB 光谱仪与色度计（i1Pro 1/2/3、ColorMunki、SpyderX/X2/2024/3、DTP94、EX1 等）</h4>
+        <ul>
+          <li>使用 <strong>WebUSB API</strong> 原始端点通信。</li>
+          <li><strong>Windows（关键）</strong>：WebUSB 要求设备绑定 <strong>WinUSB</strong> 驱动。如系统已安装 X-Rite / Datacolor 官方驱动，请先停止后台服务（如 <em>X-Rite Device Services</em>），并用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将设备驱动替换为 <code>WinUSB</code>。</li>
+          <li><strong>macOS / Linux</strong>：请确保未运行占用设备的官方后台程序；Linux 需配置 <code>udev</code> 规则。</li>
+          <li><strong>暗校准</strong>：连接 i1Pro / ColorMunki / SpyderX 等仪器后，建议先放回底座或盖上保护盖点击「执行暗电流/零点校准」。</li>
+        </ul>
+
+        <h4>3. Web Serial 串口仪器（JETI specbos/spectraval、Klein K10-A、Spectrolino）</h4>
+        <ul>
+          <li>使用 <strong>Web Serial API</strong>，通过 FTDI 虚拟串口（VCP）或蓝牙串口直接通信，<strong>无需替换 WinUSB 驱动</strong>。</li>
+          <li>连接时请先在下拉框中选择对应仪器型号，再在浏览器弹窗中选择对应 COM / tty 串口。</li>
+        </ul>
+
+        <h4>4. 开源许可说明</h4>
+        <p style="margin-bottom:0;">本项目的底层仪器驱动编译自 <a href="http://www.argyllcms.com/" target="_blank" rel="noopener">ArgyllCMS v3.5.0</a>，遵循 <strong>AGPL-3.0</strong> 开源协议。</p>
+      </div>
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=3.5.3"></script>
+  <script type="module" src="./js/app.js?v=3.5.4"></script>
 </body>
 </html>

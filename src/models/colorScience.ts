@@ -170,6 +170,61 @@ export function xyzToXyY(X: number, Y: number, Z: number): XyY {
   return { x: X / sum, y: Y / sum, Y };
 }
 
+export function xyzToUv(X: number, Y: number, Z: number): { u: number; v: number } {
+  const denom = X + 15 * Y + 3 * Z;
+  if (denom <= 1e-9) return { u: 0.1978, v: 0.4683 };
+  return { u: (4 * X) / denom, v: (9 * Y) / denom };
+}
+
+/**
+ * Convert a measured gray XYZ into normalized R/G/B channel balance percentages
+ * relative to the target color space white point (ideal gray = 100% / 100% / 100%).
+ */
+export function xyzToRgbBalancePct(
+  X: number,
+  Y: number,
+  Z: number,
+  spaceKey: ColorSpaceId = 'srgb'
+): { rPct: number; gPct: number; bPct: number } {
+  const invM = invert3x3(buildRgbToXyzMatrix(spaceKey));
+  const [rLin, gLin, bLin] = mulMatVec(invM, [X, Y, Z]);
+  const r = Math.max(0, rLin);
+  const g = Math.max(0, gLin);
+  const b = Math.max(0, bLin);
+  const mean = (r + g + b) / 3;
+  if (mean <= 1e-6) return { rPct: 100, gPct: 100, bPct: 100 };
+  return {
+    rPct: (r / mean) * 100,
+    gPct: (g / mean) * 100,
+    bPct: (b / mean) * 100,
+  };
+}
+
+/** Estimate effective display Gamma via least-squares fit on 10%..90% grayscale points */
+export function estimateEffectiveGamma(
+  grayPoints: Array<{ inputNorm: number; Y: number }>,
+  peakY: number,
+  blackY: number
+): number | null {
+  const range = peakY - blackY;
+  if (range <= 0.5) return null;
+  let sumXY = 0;
+  let sumXX = 0;
+  let count = 0;
+  for (const pt of grayPoints) {
+    if (pt.inputNorm < 0.08 || pt.inputNorm > 0.92) continue;
+    const yNorm = (pt.Y - blackY) / range;
+    if (yNorm <= 0.002 || yNorm >= 0.995) continue;
+    const lx = Math.log(pt.inputNorm);
+    const ly = Math.log(yNorm);
+    sumXY += lx * ly;
+    sumXX += lx * lx;
+    count++;
+  }
+  if (count < 2 || sumXX < 1e-6) return null;
+  return sumXY / sumXX;
+}
+
 export function xyzToLab(
   X: number,
   Y: number,

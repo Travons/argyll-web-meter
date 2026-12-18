@@ -612,6 +612,68 @@ export class InstrumentService {
     return parsed;
   }
 
+  getDisplayTypes(): Array<{ ix: number; desc: string; isDefault: boolean; isRefresh: boolean }> {
+    if (!this.info) return [];
+    if (this.info.isSimulated) {
+      if (this.mode === 'sim-i1d3') {
+        return [
+          { ix: 0, desc: 'LCD White LED (WLED) [默认]', isDefault: true, isRefresh: false },
+          { ix: 1, desc: 'LCD Wide-Gamut PFS Phosphor (DCI-P3)', isDefault: false, isRefresh: false },
+          { ix: 2, desc: 'OLED / QD-OLED', isDefault: false, isRefresh: false },
+          { ix: 3, desc: 'LCD Quantum Dot (QLED / Mini-LED)', isDefault: false, isRefresh: false },
+        ];
+      }
+      return [];
+    }
+    if (!this.wasmModule || !this.wasmReady) return [];
+    try {
+      const jsonStr: string = this.wasmModule.ccall('argyll_get_display_types', 'string', [], []);
+      return JSON.parse(jsonStr || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  async setDisplayType(ix: number): Promise<void> {
+    if (!this.info) throw new Error('尚未连接仪器');
+    if (this.info.isSimulated) {
+      this.emitLog(`已切换模拟面板背光类型 (#${ix})`);
+      return;
+    }
+    const rc: number = await this.wasmModule!.ccall(
+      'argyll_set_display_type',
+      'number',
+      ['number'],
+      [ix],
+      { async: true }
+    );
+    if (rc !== 0) {
+      const err: string = this.wasmModule!.ccall('argyll_get_last_error', 'string', [], []);
+      throw new Error(err || `切换面板类型失败 (code=${rc})`);
+    }
+    this.emitLog(`已应用仪器面板/背光校准类型 (#${ix})`);
+  }
+
+  async loadCcssText(ccssText: string, fileName = 'custom.ccss'): Promise<void> {
+    if (!this.info) throw new Error('尚未连接仪器');
+    if (this.info.isSimulated) {
+      this.emitLog(`模拟模式已加载光谱校正文件: ${fileName}`);
+      return;
+    }
+    const rc: number = await this.wasmModule!.ccall(
+      'argyll_load_ccss',
+      'number',
+      ['string'],
+      [ccssText],
+      { async: true }
+    );
+    if (rc !== 0) {
+      const err: string = this.wasmModule!.ccall('argyll_get_last_error', 'string', [], []);
+      throw new Error(err || `加载 CCSS 光谱校正文件失败 (code=${rc})`);
+    }
+    this.emitLog(`已加载 CCSS 光谱校正文件: ${fileName}`);
+  }
+
   async disconnect(): Promise<void> {
     if (this.wasmModule && this.wasmReady && !this.info?.isSimulated) {
       try { this.wasmModule.ccall('argyll_close', null, [], []); } catch { /* ignore */ }

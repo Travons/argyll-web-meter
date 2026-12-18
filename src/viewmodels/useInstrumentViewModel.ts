@@ -1,5 +1,5 @@
 /**
- * [ViewModel Layer] Instrument Connection, Calibration, Logs & Supported Catalog Filtering
+ * [ViewModel Layer] Instrument Connection, Display Type / CCSS Correction, Calibration & Catalog
  */
 
 import { computed, ref } from 'vue';
@@ -7,10 +7,12 @@ import { SERIAL_DRIVERS, SUPPORTED_CATALOG } from '@/models/catalog';
 import { instrumentService } from '@/models/instrumentService';
 import type {
   BrowserProtocol,
+  DisplayTypeOption,
   InstrumentConnectionMode,
   InstrumentInfo,
   LogEntry,
 } from '@/models/types';
+import { showToast } from './useAppViewModel';
 
 let logSeq = 1;
 let initialized = false;
@@ -20,6 +22,11 @@ const instrumentInfo = ref<InstrumentInfo | null>(null);
 const isCalibrating = ref(false);
 const selectedSerialDriver = ref<string>(SERIAL_DRIVERS[0].id);
 const logs = ref<LogEntry[]>([]);
+
+// Display / backlight type & CCSS state
+const displayTypes = ref<DisplayTypeOption[]>([]);
+const selectedDisplayTypeIx = ref<number>(0);
+const activeCcssName = ref<string>('');
 
 // Catalog filter reactive state
 const catalogSearch = ref('');
@@ -40,6 +47,16 @@ function pushLog(msg: string, level: 'info' | 'warn' | 'err' = 'info'): void {
 function syncFromModel(): void {
   connectionMode.value = instrumentService.mode;
   instrumentInfo.value = instrumentService.info ? { ...instrumentService.info } : null;
+  if (instrumentInfo.value) {
+    const types = instrumentService.getDisplayTypes();
+    displayTypes.value = types;
+    const def = types.find((t) => t.isDefault) || types[0];
+    selectedDisplayTypeIx.value = def ? def.ix : 0;
+  } else {
+    displayTypes.value = [];
+    selectedDisplayTypeIx.value = 0;
+    activeCcssName.value = '';
+  }
 }
 
 export function useInstrumentViewModel() {
@@ -52,6 +69,12 @@ export function useInstrumentViewModel() {
       pushLog(`WASM 预加载提示: ${msg}`, 'warn');
     });
   }
+
+  const activeDisplayTypeLabel = computed(() => {
+    if (activeCcssName.value) return `CCSS: ${activeCcssName.value}`;
+    const found = displayTypes.value.find((t) => t.ix === selectedDisplayTypeIx.value);
+    return found ? found.desc : '';
+  });
 
   const catalogBrands = computed(() =>
     Array.from(new Set(SUPPORTED_CATALOG.map((item) => item.brand)))
@@ -99,40 +122,71 @@ export function useInstrumentViewModel() {
 
   async function connectWebHID(): Promise<void> {
     try {
-      await instrumentService.connectWebHID();
+      const info = await instrumentService.connectWebHID();
       syncFromModel();
+      showToast(`已连接 ${info.name}`, 'success');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(msg, 'err');
-      alert(msg);
+      showToast(msg, msg.includes('未选择') ? 'info' : 'error', 4500);
     }
   }
 
   async function connectWebUSB(): Promise<void> {
     try {
-      await instrumentService.connectWebUSB(undefined, false);
+      const info = await instrumentService.connectWebUSB(undefined, false);
       syncFromModel();
+      showToast(`已连接 ${info.name}`, 'success');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(msg, 'err');
-      alert(msg);
+      showToast(msg, msg.includes('未选择') ? 'info' : 'error', 5000);
     }
   }
 
   async function connectWebSerial(): Promise<void> {
     try {
-      await instrumentService.connectWebSerial(selectedSerialDriver.value || 'specbos');
+      const info = await instrumentService.connectWebSerial(selectedSerialDriver.value || 'specbos');
       syncFromModel();
+      showToast(`已连接 ${info.name}`, 'success');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(msg, 'err');
-      alert(msg);
+      showToast(msg, msg.includes('未选择') ? 'info' : 'error', 4500);
     }
   }
 
   async function connectSimulator(kind: 'sim-i1pro3' | 'sim-i1d3'): Promise<void> {
-    await instrumentService.connectSimulator(kind);
+    const info = await instrumentService.connectSimulator(kind);
     syncFromModel();
+    showToast(`已启动 ${info.name}`, 'success');
+  }
+
+  async function selectDisplayType(ix: number): Promise<void> {
+    try {
+      await instrumentService.setDisplayType(ix);
+      selectedDisplayTypeIx.value = ix;
+      activeCcssName.value = '';
+      const found = displayTypes.value.find((t) => t.ix === ix);
+      showToast(`已切换面板校正：${found?.desc || `#${ix}`}`, 'success');
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      pushLog(msg, 'err');
+      showToast(msg, 'error', 4500);
+    }
+  }
+
+  async function importCcssFile(file: File): Promise<void> {
+    try {
+      const text = await file.text();
+      await instrumentService.loadCcssText(text, file.name);
+      activeCcssName.value = file.name;
+      showToast(`已应用光谱校正文件：${file.name}`, 'success');
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      pushLog(msg, 'err');
+      showToast(`CCSS 加载失败：${msg}`, 'error', 4500);
+    }
   }
 
   async function calibrateDark(): Promise<void> {
@@ -141,11 +195,11 @@ export function useInstrumentViewModel() {
     try {
       await instrumentService.calibrateDark();
       syncFromModel();
-      alert('暗电流/零点校准已完成！');
+      showToast('暗电流 / 零点校准已完成', 'success');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(msg, 'err');
-      alert(msg);
+      showToast(msg, 'error', 4500);
     } finally {
       isCalibrating.value = false;
     }
@@ -155,6 +209,7 @@ export function useInstrumentViewModel() {
     await instrumentService.disconnect();
     syncFromModel();
     pushLog('已断开仪器连接');
+    showToast('已断开仪器连接', 'info');
   }
 
   function clearLogs(): void {
@@ -167,6 +222,10 @@ export function useInstrumentViewModel() {
     isCalibrating,
     selectedSerialDriver,
     serialDrivers: SERIAL_DRIVERS,
+    displayTypes,
+    selectedDisplayTypeIx,
+    activeCcssName,
+    activeDisplayTypeLabel,
     logs,
     catalogSearch,
     catalogProto,
@@ -181,6 +240,8 @@ export function useInstrumentViewModel() {
     connectWebUSB,
     connectWebSerial,
     connectSimulator,
+    selectDisplayType,
+    importCcssFile,
     calibrateDark,
     disconnect,
     clearLogs,

@@ -2,6 +2,7 @@
 import AppHeader from '@/components/AppHeader.vue';
 import GuideCatalogModal from '@/components/GuideCatalogModal.vue';
 import MeasureOverlay from '@/components/MeasureOverlay.vue';
+import ToastContainer from '@/components/ToastContainer.vue';
 import ConnectView from '@/views/ConnectView.vue';
 import ReportView from '@/views/ReportView.vue';
 import SequenceView from '@/views/SequenceView.vue';
@@ -21,4 +22,5 @@ const appVm = useAppViewModel();
 
   <MeasureOverlay />
   <GuideCatalogModal />
+  <ToastContainer />
 </template>

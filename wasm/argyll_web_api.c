@@ -26,6 +26,7 @@
 #include "conv.h"
 #include "icoms.h"
 #include "inst.h"
+#include "ccss.h"
 
 /* All display-capable ArgyllCMS instrument driver headers */
 #include "i1d3.h"
@@ -407,3 +408,91 @@ EXPORT const char *argyll_measure_spot(void) {
     snprintf(g_result_json + pos, sizeof(g_result_json) - pos, "}");
     return g_result_json;
 }
+
+/* Return JSON array of supported display/backlight types for the connected instrument */
+EXPORT const char *argyll_get_display_types(void) {
+    if (!g_inst || !g_inst->get_disptypesel) {
+        return "[]";
+    }
+    int no = 0;
+    inst_disptypesel *sels = NULL;
+    inst_code ev = g_inst->get_disptypesel(g_inst, &no, &sels, 0, 0);
+    if (ev != inst_ok || !sels || no <= 0) {
+        return "[]";
+    }
+
+    int pos = snprintf(g_result_json, sizeof(g_result_json), "[");
+    for (int i = 0; i < no && pos < (int)sizeof(g_result_json) - 256; i++) {
+        char escaped[160];
+        int ei = 0;
+        const char *d = sels[i].desc;
+        while (*d && ei < (int)sizeof(escaped) - 2) {
+            if (*d == '"' || *d == '\\') escaped[ei++] = '\\';
+            escaped[ei++] = *d++;
+        }
+        escaped[ei] = '\0';
+
+        int is_def = (sels[i].flags & inst_dtflags_default) ? 1 : 0;
+        int is_ref = (sels[i].refr) ? 1 : 0;
+        pos += snprintf(g_result_json + pos, sizeof(g_result_json) - pos,
+                        "%s{\"ix\":%d,\"desc\":\"%s\",\"isDefault\":%s,\"isRefresh\":%s}",
+                        (i > 0 ? "," : ""),
+                        sels[i].ix,
+                        escaped,
+                        is_def ? "true" : "false",
+                        is_ref ? "true" : "false");
+    }
+    snprintf(g_result_json + pos, sizeof(g_result_json) - pos, "]");
+    return g_result_json;
+}
+
+/* Set display/backlight calibration type by index */
+EXPORT int argyll_set_display_type(int ix) {
+    if (!g_inst || !g_inst->set_disptype) {
+        set_error("Current instrument does not support display type selection");
+        return -1;
+    }
+    inst_code ev = g_inst->set_disptype(g_inst, ix);
+    if (ev != inst_ok) {
+        snprintf(g_last_error, sizeof(g_last_error), "set_disptype failed: %s (%s)",
+                 g_inst->inst_interp_error ? g_inst->inst_interp_error(g_inst, ev) : "",
+                 g_inst->interp_error ? g_inst->interp_error(g_inst, ev) : "");
+        return (int)ev;
+    }
+    return 0;
+}
+
+/* Load a CGATS .ccss spectral sample calibration file into a colorimeter (e.g., i1Display Pro) */
+EXPORT int argyll_load_ccss(const char *ccss_text) {
+    if (!g_inst || !g_inst->col_cal_spec_set) {
+        set_error("Current instrument does not support CCSS spectral correction");
+        return -1;
+    }
+    if (!ccss_text || !*ccss_text) {
+        set_error("Empty CCSS content");
+        return -2;
+    }
+
+    ccss *cc = new_ccss();
+    if (!cc) {
+        set_error("Failed to allocate ccss parser");
+        return -3;
+    }
+
+    if (cc->buf_read_ccss(cc, (unsigned char *)ccss_text, strlen(ccss_text)) != 0) {
+        snprintf(g_last_error, sizeof(g_last_error), "Invalid CCSS file format");
+        cc->del(cc);
+        return -4;
+    }
+
+    inst_code ev = g_inst->col_cal_spec_set(g_inst, cc->dtech, cc->samples, cc->no_samp);
+    cc->del(cc);
+    if (ev != inst_ok) {
+        snprintf(g_last_error, sizeof(g_last_error), "Failed to apply CCSS: %s (%s)",
+                 g_inst->inst_interp_error ? g_inst->inst_interp_error(g_inst, ev) : "",
+                 g_inst->interp_error ? g_inst->interp_error(g_inst, ev) : "");
+        return (int)ev;
+    }
+    return 0;
+}
+

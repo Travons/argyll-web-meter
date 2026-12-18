@@ -16,6 +16,21 @@ watch(
     }
   }
 );
+
+function onSelectDisplayType(e: Event) {
+  const ix = Number((e.target as HTMLSelectElement).value);
+  if (Number.isFinite(ix) && ix > 0) {
+    instVm.selectDisplayType(ix);
+  }
+}
+
+async function onImportCcss(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  await instVm.importCcssFile(file);
+  input.value = '';
+}
 </script>
 
 <template>
@@ -172,6 +187,37 @@ watch(
             <span>
               {{ instVm.instrumentInfo.value ? (instVm.instrumentInfo.value.needsCalibration ? '建议执行暗校准' : '已就绪') : '—' }}
             </span>
+          </div>
+        </div>
+
+        <!-- Display / Backlight Type & CCSS Spectral Correction -->
+        <div
+          v-if="instVm.instrumentInfo.value && (instVm.displayTypes.value.length > 0 || !instVm.instrumentInfo.value.hasSpectral)"
+          class="disptype-bar"
+        >
+          <div class="disptype-row">
+            <div class="disptype-field">
+              <label for="select-display-type">面板 / 背光类型校正</label>
+              <select
+                v-if="instVm.displayTypes.value.length > 0"
+                id="select-display-type"
+                class="select select-sm"
+                :value="instVm.selectedDisplayTypeIx.value"
+                @change="onSelectDisplayType"
+              >
+                <option v-for="dt in instVm.displayTypes.value" :key="dt.ix" :value="dt.ix">
+                  {{ dt.desc }}
+                </option>
+              </select>
+              <span v-else class="disptype-hint">当前仪器未报告内置背光预设，可直接导入 .ccss 校正文件</span>
+            </div>
+            <label class="btn btn-sm" style="cursor:pointer;white-space:nowrap;">
+              导入 .ccss 光谱校正
+              <input type="file" accept=".ccss,.txt" style="display:none;" @change="onImportCcss" />
+            </label>
+          </div>
+          <div v-if="instVm.activeCcssName.value" class="disptype-ccss-badge">
+            ✓ 当前已启用自定义光谱校正：<strong>{{ instVm.activeCcssName.value }}</strong>
           </div>
         </div>
       </div>

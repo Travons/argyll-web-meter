@@ -145,21 +145,53 @@ export interface CctInfo {
   duv: number;
 }
 
+export interface DisplayTypeOption {
+  ix: number;
+  desc: string;
+  isDefault: boolean;
+  isRefresh: boolean;
+}
+
+export type ToastKind = 'info' | 'success' | 'warn' | 'error';
+
+export interface ToastMessage {
+  id: number;
+  text: string;
+  kind: ToastKind;
+}
+
+export interface UvPoint {
+  u: number;
+  v: number;
+}
+
+export interface RgbBalancePoint {
+  levelPct: number;
+  name: string;
+  rPct: number;
+  gPct: number;
+  bPct: number;
+}
+
 export interface MeasurementReport {
+  id: string;
   timestamp: number;
   instrument: InstrumentInfo;
+  displayTypeLabel?: string;
   settings: MeasurementSettings & { colorSpaceName: string };
   peakLuminance: number;
   blackLuminance: number;
   contrastRatio: number;
   whitePoint: XyY | null;
   cctInfo: CctInfo | null;
+  effectiveGamma: number | null;
   meanDE: number;
   maxDE: number;
   maxDEPatchName: string;
   measuredPrimaries: { r: XyPoint; g: XyPoint; b: XyPoint } | null;
   srgbGamut: GamutMetrics | null;
   p3Gamut: GamutMetrics | null;
+  rgbBalance: RgbBalancePoint[];
   patches: EvaluatedPatch[];
 }
 

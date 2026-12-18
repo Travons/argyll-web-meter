@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showToast } from '@/viewmodels/useAppViewModel';
 import { useInstrumentViewModel } from '@/viewmodels/useInstrumentViewModel';
 import { useMeasurementViewModel } from '@/viewmodels/useMeasurementViewModel';
 import { useSequenceViewModel } from '@/viewmodels/useSequenceViewModel';
@@ -15,7 +16,7 @@ async function onImportFile(e: Event) {
     const count = await seqVm.importSequenceFile(file);
     instVm.pushLog(`已导入 ${count} 个色块`);
   } catch (err: unknown) {
-    alert(`导入失败：${err instanceof Error ? err.message : String(err)}`);
+    showToast(`导入失败：${err instanceof Error ? err.message : String(err)}`, 'error', 4500);
   } finally {
     input.value = '';
   }
@@ -25,6 +26,11 @@ function onHexInput(e: Event) {
   const val = (e.target as HTMLInputElement).value.trim();
   seqVm.newPatchHex.value = val;
 }
+
+function onEditHexInput(e: Event) {
+  const val = (e.target as HTMLInputElement).value.trim();
+  seqVm.editHex.value = val;
+}
 </script>
 
 <template>
@@ -32,7 +38,7 @@ function onHexInput(e: Event) {
     <div class="section-head">
       <div>
         <h2>配置测量颜色序列</h2>
-        <p>选择行业标准色块序列或自由增删编辑色块，设置目标色域、Gamma 曲线与测色窗口参数。</p>
+        <p>选择行业标准色块序列或自由增删编辑色块，设置目标色域、Gamma 曲线与测色窗口参数（自动本地保存）。</p>
       </div>
       <div style="display:flex;gap:10px;">
         <button id="btn-start-measure" class="btn btn-blue" @click="measVm.openOverlay()">
@@ -163,18 +169,88 @@ function onHexInput(e: Event) {
           <div v-if="seqVm.patches.value.length === 0" class="chart-empty" style="grid-column:1/-1;">
             序列为空，请从左侧选择一个预设序列或在上方添加自定义色块。
           </div>
-          <div v-for="(p, idx) in seqVm.patches.value" :key="`${idx}-${p.hex}-${p.name}`" class="patch-item">
-            <div class="patch-swatch-top" :style="{ background: p.hex }">
+          <div
+            v-for="(p, idx) in seqVm.patches.value"
+            :key="`${idx}-${p.hex}-${p.name}`"
+            class="patch-item"
+            :class="{ editing: seqVm.editingIndex.value === idx }"
+          >
+            <div class="patch-swatch-top" :style="{ background: seqVm.editingIndex.value === idx ? seqVm.editHex.value : p.hex }">
               <span class="patch-index-badge">#{{ String(idx + 1).padStart(2, '0') }}</span>
+              <div class="patch-order-btns">
+                <button
+                  class="patch-mini-btn"
+                  type="button"
+                  title="前移"
+                  :disabled="idx === 0"
+                  @click="seqVm.movePatch(idx, -1)"
+                >
+                  ↑
+                </button>
+                <button
+                  class="patch-mini-btn"
+                  type="button"
+                  title="后移"
+                  :disabled="idx === seqVm.patches.value.length - 1"
+                  @click="seqVm.movePatch(idx, 1)"
+                >
+                  ↓
+                </button>
+              </div>
             </div>
-            <div class="patch-body">
-              <div style="min-width:0;">
+
+            <!-- Inline Edit Mode -->
+            <div v-if="seqVm.editingIndex.value === idx" class="patch-edit-box">
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input v-model="seqVm.editHex.value" class="color-input-native sm" type="color" title="选择颜色" />
+                <input
+                  :value="seqVm.editHex.value.toUpperCase()"
+                  class="input mono input-xs"
+                  type="text"
+                  maxlength="7"
+                  @input="onEditHexInput"
+                />
+              </div>
+              <input
+                v-model="seqVm.editName.value"
+                class="input input-xs"
+                type="text"
+                placeholder="色块名称"
+                @keyup.enter="seqVm.saveEditPatch()"
+                @keyup.esc="seqVm.cancelEditPatch()"
+              />
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-primary btn-xs" style="flex:1;" @click="seqVm.saveEditPatch()">保存</button>
+                <button class="btn btn-xs" @click="seqVm.cancelEditPatch()">取消</button>
+              </div>
+            </div>
+
+            <!-- Default Display Mode -->
+            <div v-else class="patch-body">
+              <div style="min-width:0;cursor:pointer;" title="点击编辑色块" @click="seqVm.startEditPatch(idx)">
                 <div class="patch-name" :title="p.name">{{ p.name }}</div>
                 <div class="patch-rgb mono">{{ p.hex }} · {{ p.rgb.join(',') }}</div>
               </div>
-              <button class="patch-remove" title="删除色块" :aria-label="`删除 ${p.name}`" @click="seqVm.removePatch(idx)">
-                ×
-              </button>
+              <div class="patch-actions">
+                <button
+                  class="patch-action-btn"
+                  type="button"
+                  title="编辑色块"
+                  :aria-label="`编辑 ${p.name}`"
+                  @click="seqVm.startEditPatch(idx)"
+                >
+                  ✎
+                </button>
+                <button
+                  class="patch-remove"
+                  type="button"
+                  title="删除色块"
+                  :aria-label="`删除 ${p.name}`"
+                  @click="seqVm.removePatch(idx)"
+                >
+                  ×
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -63,7 +63,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             {{ measVm.currentIndex.value }} / {{ measVm.totalCount.value }}
           </span>
         </div>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button
+            id="btn-meas-popout"
+            class="btn btn-sm"
+            :style="
+              measVm.popoutOpen.value
+                ? 'background:#14532d;border-color:#16a34a;color:#dcfce7;'
+                : 'background:#27272a;border-color:#3f3f46;color:#fff;'
+            "
+            @click="measVm.togglePopout()"
+          >
+            {{ measVm.popoutOpen.value ? '✓ 副屏窗口已联动' : '弹出副屏窗口' }}
+          </button>
           <button
             id="btn-meas-fullscreen"
             class="btn btn-sm"

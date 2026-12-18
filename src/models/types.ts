@@ -9,7 +9,7 @@ export type XyPoint = [number, number];
 export type ColorSpaceId = 'srgb' | 'p3' | 'adobeRgb' | 'rec2020';
 export type GammaMode = 'srgb' | '2.2' | '2.4' | '2.6';
 export type PatchSizeMode = '380' | '520' | 'full';
-export type AppViewTab = 'connect' | 'sequence' | 'report';
+export type AppViewTab = 'connect' | 'sequence' | 'live' | 'report';
 export type ModalTab = 'catalog' | 'guide';
 
 export interface ColorSpaceDefinition {
@@ -173,6 +173,26 @@ export interface RgbBalancePoint {
   bPct: number;
 }
 
+export interface LiveReading {
+  timestamp: number;
+  X: number;
+  Y: number;
+  Z: number;
+  x: number;
+  y: number;
+  u: number;
+  v: number;
+  cct: number;
+  duv: number;
+  rPct: number;
+  gPct: number;
+  bPct: number;
+  dE2000: number;
+  luminanceDiff: number;
+  measuredHex: string;
+  spectrum?: SpectralData;
+}
+
 export interface MeasurementReport {
   id: string;
   timestamp: number;
@@ -191,6 +211,7 @@ export interface MeasurementReport {
   measuredPrimaries: { r: XyPoint; g: XyPoint; b: XyPoint } | null;
   srgbGamut: GamutMetrics | null;
   p3Gamut: GamutMetrics | null;
+  targetGamut?: GamutMetrics | null;
   rgbBalance: RgbBalancePoint[];
   patches: EvaluatedPatch[];
 }

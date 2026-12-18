@@ -43,6 +43,14 @@ const logoUrl = `${import.meta.env.BASE_URL || '/'}icon-256.png`;
         >
           <span class="nav-step-num">3</span> 测量报告
         </button>
+        <button
+          id="tab-live"
+          class="nav-tab"
+          :class="{ active: appVm.activeView.value === 'live' }"
+          @click="appVm.switchView('live')"
+        >
+          <span class="nav-step-num">4</span> 实时调参
+        </button>
       </nav>
 
       <div class="header-status">

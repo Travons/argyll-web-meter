@@ -176,6 +176,12 @@ export function xyzToUv(X: number, Y: number, Z: number): { u: number; v: number
   return { u: (4 * X) / denom, v: (9 * Y) / denom };
 }
 
+export function xyToUv(x: number, y: number): { u: number; v: number } {
+  const denom = -2 * x + 12 * y + 3;
+  if (Math.abs(denom) <= 1e-9) return { u: 0.1978, v: 0.4683 };
+  return { u: (4 * x) / denom, v: (9 * y) / denom };
+}
+
 /**
  * Convert a measured gray XYZ into normalized R/G/B channel balance percentages
  * relative to the target color space white point (ideal gray = 100% / 100% / 100%).

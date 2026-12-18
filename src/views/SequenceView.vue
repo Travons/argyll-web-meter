@@ -183,7 +183,15 @@ function onEditHexInput(e: Event) {
         <h2>配置测量颜色序列</h2>
         <p>选择行业标准色块序列或自由增删编辑色块，设置目标色域、Gamma 曲线与测色窗口参数（自动本地保存）。</p>
       </div>
-      <div style="display:flex;gap:10px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button
+          id="btn-seq-popout"
+          class="btn"
+          :class="{ 'btn-popout-active': measVm.popoutOpen.value }"
+          @click="measVm.togglePopout()"
+        >
+          {{ measVm.popoutOpen.value ? '✓ 副屏色块窗口已开启' : '弹出副屏色块窗口' }}
+        </button>
         <button id="btn-start-measure" class="btn btn-blue" @click="measVm.openOverlay()">
           ▶ 开始自动测量 ({{ seqVm.patches.value.length }} 色块)
         </button>

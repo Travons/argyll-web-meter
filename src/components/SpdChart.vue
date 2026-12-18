@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { wavelengthToCss } from '@/models/colorScience';
 import type { MeasurementReport } from '@/models/types';
 
@@ -7,19 +7,37 @@ const props = defineProps<{ report: MeasurementReport }>();
 
 const W = 440;
 const H = 280;
-const pad = { top: 20, right: 20, bottom: 42, left: 48 };
+const pad = { top: 26, right: 20, bottom: 42, left: 48 };
 const plotW = W - pad.left - pad.right;
 const plotH = H - pad.top - pad.bottom;
 const wlTicks = [400, 450, 500, 550, 600, 650, 700];
 
-const targetPatch = computed(
-  () =>
-    props.report.patches.find(
-      (p) => p.rgb[0] === 255 && p.rgb[1] === 255 && p.rgb[2] === 255 && p.measured.spectrum
-    ) ||
-    props.report.patches.find((p) => (p.measured.spectrum?.values?.length ?? 0) > 0) ||
-    null
+const spectralPatches = computed(() =>
+  props.report.patches
+    .map((p, idx) => ({ idx, patch: p }))
+    .filter((item) => (item.patch.measured.spectrum?.values?.length ?? 0) > 0)
 );
+
+const selectedPatchIdx = ref<number>(-1);
+
+watch(
+  () => props.report.id,
+  () => {
+    const white = spectralPatches.value.find(
+      (item) =>
+        item.patch.rgb[0] === 255 &&
+        item.patch.rgb[1] === 255 &&
+        item.patch.rgb[2] === 255
+    );
+    selectedPatchIdx.value = white ? white.idx : (spectralPatches.value[0]?.idx ?? -1);
+  },
+  { immediate: true }
+);
+
+const targetPatch = computed(() => {
+  const found = spectralPatches.value.find((item) => item.idx === selectedPatchIdx.value);
+  return found?.patch ?? spectralPatches.value[0]?.patch ?? null;
+});
 
 const chartData = computed(() => {
   const patch = targetPatch.value;
@@ -27,7 +45,8 @@ const chartData = computed(() => {
   const sp = patch.measured.spectrum;
   const vals = sp.values;
   const n = vals.length;
-  const maxV = Math.max(...vals, 1e-6) * 1.1;
+  const rawMax = Math.max(...vals, 1e-6);
+  const maxV = rawMax * 1.15;
   const step = n > 1 ? (sp.wlLong - sp.wlShort) / (n - 1) : 10;
   const toX = (wl: number) =>
     pad.left + ((wl - sp.wlShort) / Math.max(1, sp.wlLong - sp.wlShort)) * plotW;
@@ -52,11 +71,36 @@ const chartData = computed(() => {
     }
   }
 
+  // Detect up to 3 prominent local spectral peaks (>= 25% of max, separated by >= 30nm)
+  const candidates: Array<{ wl: number; val: number; x: number; y: number; color: string }> = [];
+  for (let i = 1; i < n - 1; i++) {
+    if (vals[i] >= vals[i - 1] && vals[i] >= vals[i + 1] && vals[i] >= rawMax * 0.25) {
+      const wl = Math.round(sp.wlShort + i * step);
+      candidates.push({
+        wl,
+        val: vals[i],
+        x: toX(wl),
+        y: toY(vals[i]),
+        color: wavelengthToCss(wl),
+      });
+    }
+  }
+  candidates.sort((a, b) => b.val - a.val);
+  const peaks: typeof candidates = [];
+  for (const c of candidates) {
+    if (peaks.every((p) => Math.abs(p.wl - c.wl) >= 30)) {
+      peaks.push(c);
+      if (peaks.length >= 3) break;
+    }
+  }
+  peaks.sort((a, b) => a.wl - b.wl);
+
   return {
     patchName: patch.name,
     toX,
     slices,
     polyline: linePts.join(' '),
+    peaks,
   };
 });
 </script>
@@ -66,7 +110,31 @@ const chartData = computed(() => {
     当前仪器为三刺激值色度计（如 i1Display Pro），无光谱功率分布数据。使用 i1Pro / ColorMunki / JETI 光谱仪即可自动绘制 380–730nm 光谱曲线。
   </div>
   <div v-else>
-    <svg :viewBox="`0 0 ${W} ${H}`" class="chart-svg" role="img" aria-label="白场光谱功率分布曲线">
+    <div class="spd-toolbar no-print">
+      <div class="spd-peaks">
+        <span class="spd-peak-label">主峰波长：</span>
+        <span
+          v-for="pk in chartData.peaks"
+          :key="pk.wl"
+          class="spd-peak-pill mono"
+        >
+          <i class="coord-dot" :style="{ background: pk.color }" />{{ pk.wl }} nm
+        </span>
+      </div>
+      <select
+        v-if="spectralPatches.length > 1"
+        v-model.number="selectedPatchIdx"
+        class="select select-sm"
+        style="width:auto;min-width:140px;"
+        aria-label="选择光谱采样色块"
+      >
+        <option v-for="item in spectralPatches" :key="item.idx" :value="item.idx">
+          #{{ item.idx + 1 }} {{ item.patch.name }}
+        </option>
+      </select>
+    </div>
+
+    <svg :viewBox="`0 0 ${W} ${H}`" class="chart-svg" role="img" aria-label="光谱功率分布曲线">
       <g v-for="wl in wlTicks" :key="wl">
         <line :x1="chartData.toX(wl)" :y1="pad.top" :x2="chartData.toX(wl)" :y2="H - pad.bottom" stroke="#e7e5e4" stroke-width="1" />
         <text :x="chartData.toX(wl)" :y="H - pad.bottom + 16" text-anchor="middle" font-size="10" fill="#78716c">{{ wl }}</text>
@@ -80,6 +148,22 @@ const chartData = computed(() => {
         opacity="0.28"
       />
       <polyline :points="chartData.polyline" fill="none" stroke="#0f172a" stroke-width="2" />
+
+      <!-- Peak wavelength annotations -->
+      <g v-for="pk in chartData.peaks" :key="`pk-${pk.wl}`">
+        <circle :cx="pk.x" :cy="pk.y" r="3.2" fill="#0f172a" stroke="#ffffff" stroke-width="1.2" />
+        <text
+          :x="pk.x"
+          :y="Math.max(12, pk.y - 8)"
+          text-anchor="middle"
+          font-size="10"
+          font-weight="600"
+          fill="#18181b"
+          class="mono"
+        >
+          {{ pk.wl }}nm
+        </text>
+      </g>
 
       <text :x="pad.left + plotW / 2" :y="H - 6" text-anchor="middle" font-size="11" fill="#57534e" font-weight="500">
         波长 λ (nm) · 采样点: {{ chartData.patchName }}

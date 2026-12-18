@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { COLOR_SPACES } from '@/models/colorScience';
+import { computed, ref } from 'vue';
+import { COLOR_SPACES, xyToUv } from '@/models/colorScience';
 import type { MeasurementReport, XyPoint } from '@/models/types';
 
 const props = defineProps<{ report: MeasurementReport }>();
+const chartMode = ref<'xy' | 'uv'>('xy');
 
 const SPECTRAL_LOCUS: XyPoint[] = [
   [0.1741, 0.0050], [0.1740, 0.0050], [0.1738, 0.0049], [0.1733, 0.0048],
@@ -22,24 +23,59 @@ const pad = { top: 20, right: 24, bottom: 44, left: 48 };
 const plotW = W - pad.left - pad.right;
 const plotH = H - pad.top - pad.bottom;
 
-const toX = (x: number) => pad.left + (x / 0.8) * plotW;
-const toY = (y: number) => pad.top + (1 - y / 0.9) * plotH;
+const xMax = computed(() => (chartMode.value === 'xy' ? 0.8 : 0.7));
+const yMax = computed(() => (chartMode.value === 'xy' ? 0.9 : 0.6));
 
-const xTicks = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
-const yTicks = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+const xTicks = computed(() =>
+  chartMode.value === 'xy'
+    ? [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+    : [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+);
+const yTicks = computed(() =>
+  chartMode.value === 'xy'
+    ? [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    : [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+);
 
-const locusPath =
-  'M ' +
-  SPECTRAL_LOCUS.map(([x, y]) => `${toX(x).toFixed(1)},${toY(y).toFixed(1)}`).join(' L ') +
-  ' Z';
+function mapCoord(pt: XyPoint): [number, number] {
+  if (chartMode.value === 'uv') {
+    const uv = xyToUv(pt[0], pt[1]);
+    return [uv.u, uv.v];
+  }
+  return pt;
+}
+
+const toX = (v: number) => pad.left + (v / xMax.value) * plotW;
+const toY = (v: number) => pad.top + (1 - v / yMax.value) * plotH;
+
+const ptX = (pt: XyPoint) => toX(mapCoord(pt)[0]);
+const ptY = (pt: XyPoint) => toY(mapCoord(pt)[1]);
+
+const locusPath = computed(
+  () =>
+    'M ' +
+    SPECTRAL_LOCUS.map((p) => `${ptX(p).toFixed(1)},${ptY(p).toFixed(1)}`).join(' L ') +
+    ' Z'
+);
 
 const triPath = (p: { r: XyPoint; g: XyPoint; b: XyPoint }) =>
-  `M ${toX(p.r[0]).toFixed(1)},${toY(p.r[1]).toFixed(1)} ` +
-  `L ${toX(p.g[0]).toFixed(1)},${toY(p.g[1]).toFixed(1)} ` +
-  `L ${toX(p.b[0]).toFixed(1)},${toY(p.b[1]).toFixed(1)} Z`;
+  `M ${ptX(p.r).toFixed(1)},${ptY(p.r).toFixed(1)} ` +
+  `L ${ptX(p.g).toFixed(1)},${ptY(p.g).toFixed(1)} ` +
+  `L ${ptX(p.b).toFixed(1)},${ptY(p.b).toFixed(1)} Z`;
 
-const srgbPath = triPath(COLOR_SPACES.srgb.primaries);
-const p3Path = triPath(COLOR_SPACES.p3.primaries);
+const srgbPath = computed(() => triPath(COLOR_SPACES.srgb.primaries));
+const p3Path = computed(() => triPath(COLOR_SPACES.p3.primaries));
+
+const extraTargetSpace = computed(() => {
+  const id = props.report.settings.colorSpace;
+  if (id === 'adobeRgb') {
+    return { name: 'Adobe RGB', color: '#7c3aed', path: triPath(COLOR_SPACES.adobeRgb.primaries) };
+  }
+  if (id === 'rec2020') {
+    return { name: 'Rec.2020', color: '#0891b2', path: triPath(COLOR_SPACES.rec2020.primaries) };
+  }
+  return null;
+});
 
 const measuredTriPath = computed(() =>
   props.report.measuredPrimaries ? triPath(props.report.measuredPrimaries) : ''
@@ -48,22 +84,60 @@ const measuredTriPath = computed(() =>
 const sampleDots = computed(() =>
   props.report.patches
     .filter((p) => p.measured.Y > 0.5)
-    .map((p, i) => ({
-      key: `${i}-${p.name}`,
-      cx: toX(p.measuredXyY.x),
-      cy: toY(p.measuredXyY.y),
-      hex: p.hex,
-      title: `${p.name}: (${p.measuredXyY.x.toFixed(4)}, ${p.measuredXyY.y.toFixed(4)}) ΔE=${p.dE2000.toFixed(2)}`,
-    }))
+    .map((p, i) => {
+      const [cxVal, cyVal] = mapCoord([p.measuredXyY.x, p.measuredXyY.y]);
+      return {
+        key: `${i}-${p.name}`,
+        cx: toX(cxVal),
+        cy: toY(cyVal),
+        hex: p.hex,
+        title: `${p.name}: (${cxVal.toFixed(4)}, ${cyVal.toFixed(4)}) ΔE=${p.dE2000.toFixed(2)}`,
+      };
+    })
 );
 
-const d65x = toX(0.3127);
-const d65y = toY(0.3290);
+const d65Pos = computed(() => ({
+  x: ptX([0.3127, 0.3290]),
+  y: ptY([0.3127, 0.3290]),
+}));
+
+const wpPos = computed(() =>
+  props.report.whitePoint
+    ? {
+        x: ptX([props.report.whitePoint.x, props.report.whitePoint.y]),
+        y: ptY([props.report.whitePoint.x, props.report.whitePoint.y]),
+      }
+    : null
+);
 </script>
 
 <template>
   <div>
-    <svg :viewBox="`0 0 ${W} ${H}`" class="chart-svg" role="img" aria-label="CIE 1931 xy 色度图">
+    <div class="chart-mode-bar no-print">
+      <button
+        type="button"
+        class="chart-mode-btn"
+        :class="{ active: chartMode === 'xy' }"
+        @click="chartMode = 'xy'"
+      >
+        CIE 1931 xy
+      </button>
+      <button
+        type="button"
+        class="chart-mode-btn"
+        :class="{ active: chartMode === 'uv' }"
+        @click="chartMode = 'uv'"
+      >
+        CIE 1976 u'v'
+      </button>
+    </div>
+
+    <svg
+      :viewBox="`0 0 ${W} ${H}`"
+      class="chart-svg"
+      role="img"
+      :aria-label="chartMode === 'xy' ? 'CIE 1931 xy 色度图' : 'CIE 1976 u\'v\' 均匀色度图'"
+    >
       <defs>
         <linearGradient id="cieGrad" x1="0%" y1="100%" x2="80%" y2="0%">
           <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.16" />
@@ -82,14 +156,22 @@ const d65y = toY(0.3290);
       </g>
 
       <path :d="locusPath" fill="url(#cieGrad)" stroke="#a8a29e" stroke-width="1.5" />
+      <path
+        v-if="extraTargetSpace"
+        :d="extraTargetSpace.path"
+        fill="none"
+        :stroke="extraTargetSpace.color"
+        stroke-width="1.7"
+        stroke-dasharray="6,3"
+      />
       <path :d="p3Path" fill="none" stroke="#d97706" stroke-width="1.5" stroke-dasharray="5,4" />
       <path :d="srgbPath" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="3,3" />
 
       <g v-if="report.measuredPrimaries">
         <path :d="measuredTriPath" fill="rgba(15, 23, 42, 0.08)" stroke="#0f172a" stroke-width="2" />
-        <circle :cx="toX(report.measuredPrimaries.r[0])" :cy="toY(report.measuredPrimaries.r[1])" r="4.5" fill="#dc2626" stroke="#fff" stroke-width="1.5" />
-        <circle :cx="toX(report.measuredPrimaries.g[0])" :cy="toY(report.measuredPrimaries.g[1])" r="4.5" fill="#16a34a" stroke="#fff" stroke-width="1.5" />
-        <circle :cx="toX(report.measuredPrimaries.b[0])" :cy="toY(report.measuredPrimaries.b[1])" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="1.5" />
+        <circle :cx="ptX(report.measuredPrimaries.r)" :cy="ptY(report.measuredPrimaries.r)" r="4.5" fill="#dc2626" stroke="#fff" stroke-width="1.5" />
+        <circle :cx="ptX(report.measuredPrimaries.g)" :cy="ptY(report.measuredPrimaries.g)" r="4.5" fill="#16a34a" stroke="#fff" stroke-width="1.5" />
+        <circle :cx="ptX(report.measuredPrimaries.b)" :cy="ptY(report.measuredPrimaries.b)" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="1.5" />
       </g>
 
       <circle
@@ -107,21 +189,25 @@ const d65y = toY(0.3290);
       </circle>
 
       <g stroke="#57534e" stroke-width="1.2">
-        <line :x1="d65x - 6" :y1="d65y" :x2="d65x + 6" :y2="d65y" />
-        <line :x1="d65x" :y1="d65y - 6" :x2="d65x" :y2="d65y + 6" />
+        <line :x1="d65Pos.x - 6" :y1="d65Pos.y" :x2="d65Pos.x + 6" :y2="d65Pos.y" />
+        <line :x1="d65Pos.x" :y1="d65Pos.y - 6" :x2="d65Pos.x" :y2="d65Pos.y + 6" />
       </g>
 
       <circle
-        v-if="report.whitePoint"
-        :cx="toX(report.whitePoint.x)"
-        :cy="toY(report.whitePoint.y)"
+        v-if="wpPos && report.whitePoint"
+        :cx="wpPos.x"
+        :cy="wpPos.y"
         r="5"
         fill="#ffffff"
         stroke="#0f172a"
         stroke-width="2"
-      />
+      >
+        <title>实测白点: ({{ report.whitePoint.x.toFixed(4) }}, {{ report.whitePoint.y.toFixed(4) }})</title>
+      </circle>
 
-      <text :x="pad.left + plotW / 2" :y="H - 8" text-anchor="middle" font-size="11" fill="#57534e" font-weight="500">CIE x</text>
+      <text :x="pad.left + plotW / 2" :y="H - 6" text-anchor="middle" font-size="11" fill="#57534e" font-weight="500">
+        {{ chartMode === 'xy' ? 'CIE x' : "CIE u'" }}
+      </text>
       <text
         x="14"
         :y="pad.top + plotH / 2"
@@ -131,13 +217,17 @@ const d65y = toY(0.3290);
         font-weight="500"
         :transform="`rotate(-90 14 ${pad.top + plotH / 2})`"
       >
-        CIE y
+        {{ chartMode === 'xy' ? 'CIE y' : "CIE v'" }}
       </text>
     </svg>
+
     <div class="chart-legend">
       <span><i class="swatch-line" style="background:#0f172a" />实测色域</span>
       <span><i class="swatch-line dashed" style="border-color:#2563eb" />sRGB</span>
       <span><i class="swatch-line dashed" style="border-color:#d97706" />DCI-P3</span>
+      <span v-if="extraTargetSpace">
+        <i class="swatch-line dashed" :style="{ borderColor: extraTargetSpace.color }" />{{ extraTargetSpace.name }}
+      </span>
       <span><i class="swatch-dot" style="background:#fff;border:2px solid #0f172a" />实测白点</span>
     </div>
   </div>

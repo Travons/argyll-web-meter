@@ -71,6 +71,14 @@ function onSelectHistory(e: Event) {
   const id = (e.target as HTMLSelectElement).value;
   if (id) measVm.selectHistoryReport(id);
 }
+
+async function onImportReportJson(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  await measVm.importReportJson(file);
+  input.value = '';
+}
 </script>
 
 <template>
@@ -78,9 +86,13 @@ function onSelectHistory(e: Event) {
     <div class="section-head no-print">
       <div>
         <h2>色彩精度测量报告</h2>
-        <p>完整评估色差 ΔE2000、白点色温、对比度、Gamma 追踪、灰阶 RGB 平衡、CIE 1931 色域及光谱分布。</p>
+        <p>完整评估色差 ΔE2000、白点色温、对比度、Gamma 追踪、灰阶 RGB 平衡、CIE 1931/1976 色域及光谱分布。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <label id="btn-import-report-json" class="btn" style="cursor:pointer;">
+          导入 JSON 报告
+          <input type="file" accept=".json" style="display:none;" @change="onImportReportJson" />
+        </label>
         <button id="btn-export-pdf" class="btn btn-primary" :disabled="!measVm.report.value" @click="measVm.printPdf()">
           打印 / 导出 PDF 报告
         </button>
@@ -297,12 +309,28 @@ function onSelectHistory(e: Event) {
           </div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">DCI-P3 色域覆盖</div>
+          <div class="kpi-label">
+            {{
+              measVm.report.value.settings.colorSpace === 'adobeRgb'
+                ? 'Adobe RGB 覆盖'
+                : measVm.report.value.settings.colorSpace === 'rec2020'
+                  ? 'Rec.2020 覆盖'
+                  : 'DCI-P3 色域覆盖'
+            }}
+          </div>
           <div class="kpi-value mono">
-            {{ measVm.report.value.p3Gamut ? `${measVm.report.value.p3Gamut.coveragePct.toFixed(1)}%` : '—' }}
+            {{
+              (measVm.report.value.settings.colorSpace === 'adobeRgb' || measVm.report.value.settings.colorSpace === 'rec2020')
+                ? (measVm.report.value.targetGamut ? `${measVm.report.value.targetGamut.coveragePct.toFixed(1)}%` : '—')
+                : (measVm.report.value.p3Gamut ? `${measVm.report.value.p3Gamut.coveragePct.toFixed(1)}%` : '—')
+            }}
           </div>
           <div class="kpi-sub">
-            {{ measVm.report.value.p3Gamut ? `容积 ${measVm.report.value.p3Gamut.volumePct.toFixed(1)}%` : '需包含 RGB 三原色' }}
+            {{
+              (measVm.report.value.settings.colorSpace === 'adobeRgb' || measVm.report.value.settings.colorSpace === 'rec2020')
+                ? (measVm.report.value.targetGamut ? `容积 ${measVm.report.value.targetGamut.volumePct.toFixed(1)}%` : '需包含 RGB 三原色')
+                : (measVm.report.value.p3Gamut ? `容积 ${measVm.report.value.p3Gamut.volumePct.toFixed(1)}%` : '需包含 RGB 三原色')
+            }}
           </div>
         </div>
       </div>
@@ -320,7 +348,7 @@ function onSelectHistory(e: Event) {
       <div class="charts-grid-2">
         <div style="display:flex;flex-direction:column;gap:18px;">
           <div class="panel">
-            <div class="panel-title"><span>CIE 1931 xy 色度图与色域边界</span></div>
+            <div class="panel-title"><span>CIE 色度图与色域边界</span></div>
             <Cie1931Chart :report="measVm.report.value" />
           </div>
 

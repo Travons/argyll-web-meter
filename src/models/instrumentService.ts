@@ -371,10 +371,32 @@ export class InstrumentService {
   private wasmModule: ArgyllWasmModule | null = null;
   private wasmReady = false;
   private transport: CloseableTransport | null = null;
+  private activeNativeDevice: any = null;
   public mode: InstrumentConnectionMode = null;
   public driverId: string | null = null;
   public info: InstrumentInfo | null = null;
   public onLog?: (msg: string, level: 'info' | 'warn' | 'err') => void;
+  public onDisconnect?: (deviceName: string) => void;
+
+  constructor() {
+    this.installHardwareDisconnectListeners();
+  }
+
+  private installHardwareDisconnectListeners(): void {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as any;
+    const handleEvent = async (ev: any) => {
+      const dev = ev?.device || ev?.target;
+      if (!this.activeNativeDevice || (dev && dev !== this.activeNativeDevice)) return;
+      const name = this.info?.name || '测色仪器';
+      this.emitLog(`检测到仪器物理断开连接: ${name}`, 'warn');
+      await this.disconnect();
+      this.onDisconnect?.(name);
+    };
+    try { nav.hid?.addEventListener?.('disconnect', handleEvent); } catch { /* ignore */ }
+    try { nav.usb?.addEventListener?.('disconnect', handleEvent); } catch { /* ignore */ }
+    try { nav.serial?.addEventListener?.('disconnect', handleEvent); } catch { /* ignore */ }
+  }
 
   private emitLog(msg: string, level: 'info' | 'warn' | 'err' = 'info'): void {
     this.onLog?.(msg, level);
@@ -424,6 +446,7 @@ export class InstrumentService {
     const mod = await this.ensureWasmLoaded();
     const transport = new WebHidTransport(device);
     await transport.open();
+    this.activeNativeDevice = device;
     this.transport = transport;
     mod.webTransport = transport;
 
@@ -483,6 +506,7 @@ export class InstrumentService {
     }
 
     this.emitLog(`已授权 WebUSB 设备: ${device.productName || match.label} (驱动: ${match.driverId}, 端点数: ${transport.endpointCount})`);
+    this.activeNativeDevice = device;
     this.transport = transport;
     mod.webTransport = transport;
 
@@ -524,6 +548,7 @@ export class InstrumentService {
 
     const mod = await this.ensureWasmLoaded();
     const transport = new WebSerialTransport(port);
+    this.activeNativeDevice = port;
     this.transport = transport;
     mod.webTransport = transport;
 
@@ -683,6 +708,7 @@ export class InstrumentService {
       await this.transport.close();
       this.transport = null;
     }
+    this.activeNativeDevice = null;
     this.mode = null;
     this.driverId = null;
     this.info = null;

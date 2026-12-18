@@ -18,6 +18,7 @@ import {
   xyzToXyY,
 } from '@/models/colorScience';
 import { instrumentService } from '@/models/instrumentService';
+import { acquireWakeLock, releaseWakeLock, usePopoutPatchWindow } from '@/models/screenHelpers';
 import type {
   ColorPatch,
   EvaluatedPatch,
@@ -231,6 +232,7 @@ export function useMeasurementViewModel() {
     let measuredPrimaries: { r: XyPoint; g: XyPoint; b: XyPoint } | null = null;
     let srgbGamut = null;
     let p3Gamut = null;
+    let targetGamut = null;
     if (pR && pG && pB) {
       measuredPrimaries = {
         r: [pR.measuredXyY.x, pR.measuredXyY.y],
@@ -240,6 +242,7 @@ export function useMeasurementViewModel() {
       const tri: [XyPoint, XyPoint, XyPoint] = [measuredPrimaries.r, measuredPrimaries.g, measuredPrimaries.b];
       srgbGamut = computeGamutCoverage(tri, 'srgb');
       p3Gamut = computeGamutCoverage(tri, 'p3');
+      targetGamut = computeGamutCoverage(tri, colorSpace);
     }
 
     const now = Date.now();
@@ -265,9 +268,26 @@ export function useMeasurementViewModel() {
       measuredPrimaries,
       srgbGamut,
       p3Gamut,
+      targetGamut,
       rgbBalance,
       patches: evaluated,
     };
+  }
+
+  const popout = usePopoutPatchWindow();
+
+  function togglePopout(): void {
+    if (popout.popoutOpen.value) {
+      popout.closePopout();
+      showToast('已关闭副屏色块窗口', 'info', 2000);
+    } else {
+      const ok = popout.openPopout(currentPatchHex.value, seqVm.settings.patchSize);
+      if (ok) {
+        showToast('已弹出副屏色块窗口，拖至副屏并双击全屏即可开始测量', 'success', 3200);
+      } else {
+        showToast('弹窗被浏览器拦截，请允许本站弹出窗口后重试', 'warn', 4500);
+      }
+    }
   }
 
   function openOverlay(): boolean {
@@ -293,6 +313,10 @@ export function useMeasurementViewModel() {
     liveTelemetry.lumaText = '—';
     liveTelemetry.xyText = '—';
     overlayOpen.value = true;
+    void acquireWakeLock();
+    if (popout.popoutOpen.value) {
+      popout.updatePopout('#808080', '准备就绪：请将测色仪紧贴副屏中央色块', true, seqVm.settings.patchSize);
+    }
     return true;
   }
 
@@ -301,6 +325,7 @@ export function useMeasurementViewModel() {
     paused.value = false;
     countdownSec.value = 0;
     notifyResumeWaiters();
+    void releaseWakeLock();
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
@@ -353,6 +378,9 @@ export function useMeasurementViewModel() {
           if (abortRequested.value || skipCountdownRequested.value) break;
           countdownSec.value = sec;
           statusTitle.value = `即将开始测量 (${sec}s)：请保持测色仪紧贴屏幕中央`;
+          if (popout.popoutOpen.value) {
+            popout.updatePopout('#808080', `即将开始测量 (${sec}s)...`, true, seqVm.settings.patchSize);
+          }
           await sleepInterruptible(1000);
         }
         countdownSec.value = 0;
@@ -376,6 +404,9 @@ export function useMeasurementViewModel() {
         liveTelemetry.patchName = patch.name;
         liveTelemetry.rgbText = patch.rgb.join(', ');
         currentPatchHex.value = patch.hex;
+        if (popout.popoutOpen.value) {
+          popout.updatePopout(patch.hex, `正在测量 (${i + 1}/${list.length})：${patch.name}`, false, seqVm.settings.patchSize);
+        }
 
         await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
         await sleepInterruptible(settleMs);
@@ -486,6 +517,43 @@ export function useMeasurementViewModel() {
     showToast('已导出 JSON 报告', 'success', 2200);
   }
 
+  async function importReportJson(file: File): Promise<void> {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        !Array.isArray(parsed.patches) ||
+        parsed.patches.length === 0 ||
+        !parsed.instrument ||
+        !parsed.settings
+      ) {
+        throw new Error('文件不是有效的 Web Color Meter 报告 JSON 格式');
+      }
+      const imported: MeasurementReport = {
+        ...parsed,
+        id:
+          parsed.id && !historyReports.value.some((r) => r.id === parsed.id)
+            ? String(parsed.id)
+            : `rpt-imp-${Date.now()}`,
+        timestamp: Number(parsed.timestamp) || Date.now(),
+        rgbBalance: Array.isArray(parsed.rgbBalance) ? parsed.rgbBalance : [],
+        effectiveGamma: parsed.effectiveGamma ?? null,
+      };
+      report.value = imported;
+      historyReports.value.unshift(imported);
+      if (historyReports.value.length > MAX_HISTORY) {
+        historyReports.value = historyReports.value.slice(0, MAX_HISTORY);
+      }
+      persistHistory();
+      showToast(`已导入报告：${imported.settings.displayName} (Mean ΔE ${imported.meanDE.toFixed(2)})`, 'success');
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      showToast(`导入报告失败：${msg}`, 'error', 4500);
+    }
+  }
+
   function printPdf(): void {
     window.print();
   }
@@ -495,6 +563,7 @@ export function useMeasurementViewModel() {
     measuring,
     countdownSec,
     paused,
+    popoutOpen: popout.popoutOpen,
     statusTitle,
     currentPatchHex,
     currentIndex,
@@ -508,6 +577,7 @@ export function useMeasurementViewModel() {
     verdictInfo,
     openOverlay,
     closeOverlay,
+    togglePopout,
     skipCountdown,
     togglePause,
     retryCurrentPatch,
@@ -515,6 +585,7 @@ export function useMeasurementViewModel() {
     runQuickDemo,
     selectHistoryReport,
     deleteHistoryReport,
+    importReportJson,
     exportReportTi3,
     exportReportCsv,
     exportReportJson,

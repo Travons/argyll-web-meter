@@ -388,7 +388,7 @@ export class InstrumentService {
         const script = document.createElement('script');
         script.src = `${baseUrl}wasm/argyll-driver.js`;
         script.onload = () => resolve();
-        script.onerror = () => reject(new Error('无法加载 ArgyllCMS WASM 驱动模块 (wasm/argyll-driver.js)'));
+        script.onerror = () => reject(new Error('无法加载仪器驱动模块 (wasm/argyll-driver.js)'));
         document.head.appendChild(script);
       });
     }
@@ -399,7 +399,7 @@ export class InstrumentService {
       this.emitLog(text.trim(), lvl >= 2 ? 'warn' : 'info');
     };
     this.wasmReady = true;
-    this.emitLog('ArgyllCMS v3.5.0 WebAssembly 全量驱动引擎已就绪（16 个驱动家族）');
+    this.emitLog('仪器驱动引擎已就绪（支持 16 个驱动家族）');
     return this.wasmModule;
   }
 
@@ -427,7 +427,7 @@ export class InstrumentService {
     this.transport = transport;
     mod.webTransport = transport;
 
-    this.emitLog(`正在通过 ArgyllCMS [${match.driverId}] 驱动初始化握手与 EEPROM 校准数据...`);
+    this.emitLog(`正在通过 [${match.driverId}] 驱动初始化握手与 EEPROM 校准数据...`);
     const rc: number = await mod.ccall(
       'argyll_open_instrument',
       'number',
@@ -486,7 +486,7 @@ export class InstrumentService {
     this.transport = transport;
     mod.webTransport = transport;
 
-    this.emitLog(`正在通过 ArgyllCMS [${match.driverId}] 驱动初始化硬件与校准表...`);
+    this.emitLog(`正在通过 [${match.driverId}] 驱动初始化硬件与校准表...`);
     const rc: number = await mod.ccall(
       'argyll_open_instrument',
       'number',

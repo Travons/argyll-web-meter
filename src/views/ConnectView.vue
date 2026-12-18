@@ -23,7 +23,7 @@ watch(
     <div class="section-head">
       <div>
         <h2>连接测色仪器</h2>
-        <p>通过 Chrome WebHID / WebUSB / Web Serial 直接调用编译自 ArgyllCMS v3.5.0 的 WASM 驱动，无需安装桌面代理软件。</p>
+        <p>通过 Chrome 浏览器直接连接主流色度计与光谱仪，无需安装桌面客户端即可完成自动测色。</p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button id="btn-open-catalog" class="btn" @click="appVm.openGuideModal('catalog')">

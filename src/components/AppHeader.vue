@@ -12,8 +12,8 @@ const instVm = useInstrumentViewModel();
       <div class="brand">
         <div class="brand-mark" aria-hidden="true" />
         <div class="brand-text">
-          <h1>Argyll Web Meter</h1>
-          <span>ArgyllCMS v3.5.0 WASM · Vue 3 MVVM</span>
+          <h1>Web Color Meter</h1>
+          <span>在线显示测色与色彩精度评估</span>
         </div>
       </div>
 

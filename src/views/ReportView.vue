@@ -24,7 +24,7 @@ function deClass(de: number): string {
           打印 / 导出 PDF 报告
         </button>
         <button id="btn-export-ti3" class="btn" :disabled="!measVm.report.value" @click="measVm.exportReportTi3()">
-          导出 Argyll .ti3
+          导出 CGATS .ti3
         </button>
         <button id="btn-export-csv" class="btn" :disabled="!measVm.report.value" @click="measVm.exportReportCsv()">
           导出 CSV

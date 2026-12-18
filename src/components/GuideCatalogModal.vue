@@ -31,7 +31,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
         <div>
           <h3>支持仪器清单与连接指南</h3>
           <p style="margin:2px 0 0;font-size:12px;color:var(--ink-muted);">
-            ArgyllCMS v3.5.0 WebAssembly · 16 个驱动家族 · 30+ 型号（桌面版 Chrome / Edge HTTPS）
+            支持 16 个驱动家族 · 30+ 款主流色度计与光谱仪（桌面版 Chrome / Edge HTTPS）
           </p>
         </div>
         <button id="btn-close-guide" class="btn btn-sm" @click="appVm.closeGuideModal()">关闭</button>
@@ -160,7 +160,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
       <!-- Tab 2: Driver & Connection Guide -->
       <div v-show="appVm.activeModalTab.value === 'guide'" id="modal-pane-guide" role="tabpanel">
         <p style="margin-top:0;">
-          本工具通过编译自 <strong>ArgyllCMS v3.5.0</strong> 的 WebAssembly 驱动直接与 USB / 串口硬件通信。请使用桌面版
+          本工具在浏览器中直接与 USB / 串口测色仪器通信，无需安装桌面代理软件。请使用桌面版
           <strong>Chrome / Edge</strong> 并在 <strong>HTTPS</strong> 页面下访问。
         </p>
 

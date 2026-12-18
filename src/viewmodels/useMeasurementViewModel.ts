@@ -255,7 +255,7 @@ export function useMeasurementViewModel() {
 
   function exportReportTi3(): void {
     if (!report.value) return;
-    downloadTextFile(`argyll-measurement-${Date.now()}.ti3`, exportToTi3(report.value));
+    downloadTextFile(`color-measurement-${Date.now()}.ti3`, exportToTi3(report.value));
   }
 
   function exportReportCsv(): void {

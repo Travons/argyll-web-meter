@@ -46,7 +46,7 @@ export function useInstrumentViewModel() {
   if (!initialized) {
     initialized = true;
     instrumentService.onLog = (msg, level) => pushLog(msg, level);
-    pushLog('Argyll Web Meter 已启动，支持 WebHID / WebUSB / Web Serial 多协议测色仪');
+    pushLog('测色引擎已启动，支持 WebHID / WebUSB / Web Serial 多协议测色仪');
     instrumentService.ensureWasmLoaded().catch((e: unknown) => {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(`WASM 预加载提示: ${msg}`, 'warn');

@@ -5,6 +5,38 @@
 import type { SequencePreset } from './types';
 
 export const SEQUENCE_PRESETS: Record<string, SequencePreset> = {
+  wrgbcmy: {
+    id: 'wrgbcmy',
+    name: 'WRGBCMY 基础七色序列',
+    description: '白场 + RGB 三原色 + CMY 三间色，快速验证白点、色域边界与六色准度。',
+    patches: [
+      { name: 'White 100%', rgb: [255, 255, 255], group: 'gray' },
+      { name: 'Primary Red', rgb: [255, 0, 0], group: 'primary' },
+      { name: 'Primary Green', rgb: [0, 255, 0], group: 'primary' },
+      { name: 'Primary Blue', rgb: [0, 0, 255], group: 'primary' },
+      { name: 'Secondary Cyan', rgb: [0, 255, 255], group: 'secondary' },
+      { name: 'Secondary Magenta', rgb: [255, 0, 255], group: 'secondary' },
+      { name: 'Secondary Yellow', rgb: [255, 255, 0], group: 'secondary' },
+    ],
+  },
+  grayscale_11: {
+    id: 'grayscale_11',
+    name: '11 级灰阶序列（0–100%）',
+    description: '0% 至 100% 每 10% 步进，专注评估 Gamma / EOTF 追踪、对比度与灰阶 RGB 平衡。',
+    patches: [
+      { name: 'Black 0%', rgb: [0, 0, 0], group: 'gray' },
+      { name: 'Gray 10%', rgb: [26, 26, 26], group: 'gray' },
+      { name: 'Gray 20%', rgb: [51, 51, 51], group: 'gray' },
+      { name: 'Gray 30%', rgb: [77, 77, 77], group: 'gray' },
+      { name: 'Gray 40%', rgb: [102, 102, 102], group: 'gray' },
+      { name: 'Gray 50%', rgb: [128, 128, 128], group: 'gray' },
+      { name: 'Gray 60%', rgb: [153, 153, 153], group: 'gray' },
+      { name: 'Gray 70%', rgb: [179, 179, 179], group: 'gray' },
+      { name: 'Gray 80%', rgb: [204, 204, 204], group: 'gray' },
+      { name: 'Gray 90%', rgb: [230, 230, 230], group: 'gray' },
+      { name: 'White 100%', rgb: [255, 255, 255], group: 'gray' },
+    ],
+  },
   calibration_standard: {
     id: 'calibration_standard',
     name: '标准显示校验序列（11 级灰阶 + RGBCMY）',

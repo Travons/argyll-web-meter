@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onUnmounted, ref } from 'vue';
 import { showToast } from '@/viewmodels/useAppViewModel';
 import { useInstrumentViewModel } from '@/viewmodels/useInstrumentViewModel';
 import { useMeasurementViewModel } from '@/viewmodels/useMeasurementViewModel';
@@ -9,8 +9,70 @@ const seqVm = useSequenceViewModel();
 const measVm = useMeasurementViewModel();
 const instVm = useInstrumentViewModel();
 
+const patchGridEl = ref<HTMLElement | null>(null);
 const dragFromIndex = ref<number | null>(null);
 const dragOverIndex = ref<number | null>(null);
+
+let lastDragClientY: number | null = null;
+let autoScrollRaf = 0;
+
+function stopAutoScroll() {
+  if (autoScrollRaf) {
+    cancelAnimationFrame(autoScrollRaf);
+    autoScrollRaf = 0;
+  }
+  lastDragClientY = null;
+  window.removeEventListener('dragover', onWindowDragOver);
+  window.removeEventListener('drop', onWindowDrop);
+}
+
+function tickAutoScroll() {
+  if (dragFromIndex.value === null) {
+    stopAutoScroll();
+    return;
+  }
+  const y = lastDragClientY;
+  const grid = patchGridEl.value;
+  if (y !== null && grid) {
+    const rect = grid.getBoundingClientRect();
+    const edge = 72;
+    if (y > rect.bottom - edge) {
+      const ratio = Math.min(2.2, Math.max(0.25, (y - (rect.bottom - edge)) / edge));
+      grid.scrollTop += Math.round(8 + ratio * 14);
+      if (y >= rect.bottom - 12 && seqVm.patches.value.length > 0) {
+        dragOverIndex.value = seqVm.patches.value.length - 1;
+      }
+    } else if (y < rect.top + edge) {
+      const ratio = Math.min(2.2, Math.max(0.25, (rect.top + edge - y) / edge));
+      grid.scrollTop -= Math.round(8 + ratio * 14);
+      if (y <= rect.top + 12 && seqVm.patches.value.length > 0) {
+        dragOverIndex.value = 0;
+      }
+    }
+
+    // Also gently scroll the page if pointer is near viewport edges
+    const winEdge = 56;
+    if (y > window.innerHeight - winEdge) {
+      window.scrollBy(0, 10);
+    } else if (y < winEdge) {
+      window.scrollBy(0, -10);
+    }
+  }
+  autoScrollRaf = requestAnimationFrame(tickAutoScroll);
+}
+
+function onWindowDragOver(e: DragEvent) {
+  if (dragFromIndex.value === null) return;
+  e.preventDefault();
+  lastDragClientY = e.clientY;
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+}
+
+function onWindowDrop(e: DragEvent) {
+  if (dragFromIndex.value === null) return;
+  e.preventDefault();
+  commitDrop(dragOverIndex.value);
+}
 
 function onDragStart(idx: number, e: DragEvent) {
   if (seqVm.editingIndex.value === idx) {
@@ -19,33 +81,75 @@ function onDragStart(idx: number, e: DragEvent) {
   }
   dragFromIndex.value = idx;
   dragOverIndex.value = idx;
+  lastDragClientY = e.clientY;
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', String(idx));
+  }
+  window.addEventListener('dragover', onWindowDragOver);
+  window.addEventListener('drop', onWindowDrop);
+  if (!autoScrollRaf) {
+    autoScrollRaf = requestAnimationFrame(tickAutoScroll);
   }
 }
 
 function onDragOver(idx: number, e: DragEvent) {
   if (dragFromIndex.value === null) return;
   e.preventDefault();
+  lastDragClientY = e.clientY;
   if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
   dragOverIndex.value = idx;
 }
 
-function onDrop(idx: number, e: DragEvent) {
+function onGridDragOver(e: DragEvent) {
+  if (dragFromIndex.value === null) return;
   e.preventDefault();
+  lastDragClientY = e.clientY;
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+
+  // If pointer is in the empty space below the last card, snap target to the last index
+  const grid = patchGridEl.value;
+  if (grid && e.target === grid && seqVm.patches.value.length > 0) {
+    const cards = grid.querySelectorAll<HTMLElement>('.patch-item');
+    const lastCard = cards[cards.length - 1];
+    if (lastCard) {
+      const lastRect = lastCard.getBoundingClientRect();
+      if (e.clientY >= lastRect.top) {
+        dragOverIndex.value = seqVm.patches.value.length - 1;
+      }
+    }
+  }
+}
+
+function commitDrop(targetIdx: number | null) {
   const from = dragFromIndex.value;
+  const to = targetIdx ?? dragOverIndex.value;
   dragFromIndex.value = null;
   dragOverIndex.value = null;
-  if (from !== null && from !== idx) {
-    seqVm.reorderPatch(from, idx);
+  stopAutoScroll();
+  if (from !== null && to !== null && from !== to) {
+    seqVm.reorderPatch(from, to);
   }
+}
+
+function onDrop(idx: number, e: DragEvent) {
+  e.preventDefault();
+  e.stopPropagation();
+  commitDrop(idx);
+}
+
+function onGridDrop(e: DragEvent) {
+  e.preventDefault();
+  commitDrop(dragOverIndex.value);
 }
 
 function onDragEnd() {
   dragFromIndex.value = null;
   dragOverIndex.value = null;
+  stopAutoScroll();
 }
+
+onUnmounted(stopAutoScroll);
 
 async function onImportFile(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -204,7 +308,13 @@ function onEditHexInput(e: Event) {
           </button>
         </div>
 
-        <div id="patch-grid" class="patch-grid">
+        <div
+          id="patch-grid"
+          ref="patchGridEl"
+          class="patch-grid"
+          @dragover="onGridDragOver"
+          @drop="onGridDrop"
+        >
           <div v-if="seqVm.patches.value.length === 0" class="chart-empty" style="grid-column:1/-1;">
             序列为空，请从左侧选择一个预设序列或在上方添加自定义色块。
           </div>

@@ -137,6 +137,31 @@ export function useSequenceViewModel() {
     activePresetId.value = 'custom';
   }
 
+  function reorderPatch(fromIndex: number, toIndex: number): void {
+    const len = patches.value.length;
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      fromIndex >= len ||
+      toIndex < 0 ||
+      toIndex >= len
+    ) {
+      return;
+    }
+    const [moved] = patches.value.splice(fromIndex, 1);
+    patches.value.splice(toIndex, 0, moved);
+    if (editingIndex.value !== null) {
+      if (editingIndex.value === fromIndex) {
+        editingIndex.value = toIndex;
+      } else if (fromIndex < editingIndex.value && toIndex >= editingIndex.value) {
+        editingIndex.value -= 1;
+      } else if (fromIndex > editingIndex.value && toIndex <= editingIndex.value) {
+        editingIndex.value += 1;
+      }
+    }
+    activePresetId.value = 'custom';
+  }
+
   function removePatch(index: number): void {
     patches.value.splice(index, 1);
     if (editingIndex.value === index) editingIndex.value = null;
@@ -216,6 +241,7 @@ export function useSequenceViewModel() {
     cancelEditPatch,
     saveEditPatch,
     movePatch,
+    reorderPatch,
     removePatch,
     clearPatches,
     exportSequenceJson,

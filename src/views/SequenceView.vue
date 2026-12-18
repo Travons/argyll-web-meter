@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { showToast } from '@/viewmodels/useAppViewModel';
 import { useInstrumentViewModel } from '@/viewmodels/useInstrumentViewModel';
 import { useMeasurementViewModel } from '@/viewmodels/useMeasurementViewModel';
@@ -7,6 +8,44 @@ import { useSequenceViewModel } from '@/viewmodels/useSequenceViewModel';
 const seqVm = useSequenceViewModel();
 const measVm = useMeasurementViewModel();
 const instVm = useInstrumentViewModel();
+
+const dragFromIndex = ref<number | null>(null);
+const dragOverIndex = ref<number | null>(null);
+
+function onDragStart(idx: number, e: DragEvent) {
+  if (seqVm.editingIndex.value === idx) {
+    e.preventDefault();
+    return;
+  }
+  dragFromIndex.value = idx;
+  dragOverIndex.value = idx;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(idx));
+  }
+}
+
+function onDragOver(idx: number, e: DragEvent) {
+  if (dragFromIndex.value === null) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  dragOverIndex.value = idx;
+}
+
+function onDrop(idx: number, e: DragEvent) {
+  e.preventDefault();
+  const from = dragFromIndex.value;
+  dragFromIndex.value = null;
+  dragOverIndex.value = null;
+  if (from !== null && from !== idx) {
+    seqVm.reorderPatch(from, idx);
+  }
+}
+
+function onDragEnd() {
+  dragFromIndex.value = null;
+  dragOverIndex.value = null;
+}
 
 async function onImportFile(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -125,7 +164,7 @@ function onEditHexInput(e: Event) {
           <div style="font-weight:600;font-size:14.5px;">
             色块序列明细
             <span class="mono" style="color:var(--ink-muted);font-weight:400;">
-              ({{ seqVm.patches.value.length }} 个色块)
+              ({{ seqVm.patches.value.length }} 个色块 · 支持拖拽排序)
             </span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -173,7 +212,17 @@ function onEditHexInput(e: Event) {
             v-for="(p, idx) in seqVm.patches.value"
             :key="`${idx}-${p.hex}-${p.name}`"
             class="patch-item"
-            :class="{ editing: seqVm.editingIndex.value === idx }"
+            :class="{
+              editing: seqVm.editingIndex.value === idx,
+              draggable: seqVm.editingIndex.value !== idx,
+              dragging: dragFromIndex === idx,
+              'drag-over': dragOverIndex === idx && dragFromIndex !== null && dragFromIndex !== idx,
+            }"
+            :draggable="seqVm.editingIndex.value !== idx"
+            @dragstart="onDragStart(idx, $event)"
+            @dragover="onDragOver(idx, $event)"
+            @drop="onDrop(idx, $event)"
+            @dragend="onDragEnd"
           >
             <div class="patch-swatch-top" :style="{ background: seqVm.editingIndex.value === idx ? seqVm.editHex.value : p.hex }">
               <span class="patch-index-badge">#{{ String(idx + 1).padStart(2, '0') }}</span>

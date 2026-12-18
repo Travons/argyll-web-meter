@@ -77,14 +77,6 @@ watch(
           <button id="btn-connect-webusb" class="btn btn-primary" style="flex:1;" @click="instVm.connectWebUSB()">
             连接 WebUSB 仪器
           </button>
-          <button
-            id="btn-connect-i1pro3"
-            class="btn"
-            title="仅筛选 i1Pro 3 / Plus (0x0765:0x6009)"
-            @click="instVm.connectI1Pro3()"
-          >
-            仅筛 i1Pro 3
-          </button>
         </div>
       </article>
 

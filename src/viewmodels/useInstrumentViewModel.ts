@@ -119,17 +119,6 @@ export function useInstrumentViewModel() {
     }
   }
 
-  async function connectI1Pro3(): Promise<void> {
-    try {
-      await instrumentService.connectWebUSB([{ vendorId: 0x0765, productId: 0x6009 }], false);
-      syncFromModel();
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      pushLog(msg, 'err');
-      alert(msg);
-    }
-  }
-
   async function connectWebSerial(): Promise<void> {
     try {
       await instrumentService.connectWebSerial(selectedSerialDriver.value || 'specbos');
@@ -190,7 +179,6 @@ export function useInstrumentViewModel() {
     resetCatalogFilters,
     connectWebHID,
     connectWebUSB,
-    connectI1Pro3,
     connectWebSerial,
     connectSimulator,
     calibrateDark,

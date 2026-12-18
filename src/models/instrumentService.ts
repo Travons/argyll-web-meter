@@ -449,14 +449,33 @@ export class InstrumentService {
       throw new Error('当前浏览器不支持 WebUSB API，请使用桌面版 Chrome 或 Edge (HTTPS 环境)。');
     }
     await this.disconnect();
-    const device = await nav.usb.requestDevice({
-      filters: specificFilters || WEBUSB_FILTERS,
-    });
+    let device: any;
+    try {
+      device = await nav.usb.requestDevice({
+        filters: specificFilters || WEBUSB_FILTERS,
+      });
+    } catch (err: any) {
+      if (err?.name === 'NotFoundError') {
+        throw new Error('未选择任何 WebUSB 测色设备。');
+      }
+      throw new Error(`选择 WebUSB 设备失败：${err?.message || String(err)}`);
+    }
     if (!device) throw new Error('未选择任何 WebUSB 测色设备。');
 
     const mod = await this.ensureWasmLoaded();
     const transport = new WebUsbTransport(device);
-    await transport.open();
+    try {
+      await transport.open();
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      if (/access denied/i.test(msg)) {
+        throw new Error('WebUSB 权限被拒绝：Windows 请使用 Zadig 替换为 WinUSB 驱动；Linux 请配置 udev 规则。');
+      }
+      if (/claimInterface|unable to claim/i.test(msg)) {
+        throw new Error('无法占用 USB 接口：请先关闭正在使用该仪器的官方软件或后台服务（如 X-Rite Device Services）。');
+      }
+      throw new Error(`打开 WebUSB 设备失败：${msg}`);
+    }
     const match = resolveDriverFromUsb(device.vendorId, device.productId, transport.endpointCount);
     if (!match) {
       await transport.close();
@@ -489,8 +508,16 @@ export class InstrumentService {
       throw new Error('当前浏览器不支持 Web Serial API，请使用桌面版 Chrome 或 Edge (HTTPS 环境)。');
     }
     await this.disconnect();
-    const port = await nav.serial.requestPort();
-    if (!port) throw new Error('未选择任何串口设备。');
+    let port: any;
+    try {
+      port = await nav.serial.requestPort();
+    } catch (err: any) {
+      if (err?.name === 'NotFoundError') {
+        throw new Error('未选择任何串口测色设备。');
+      }
+      throw new Error(`选择串口设备失败：${err?.message || String(err)}`);
+    }
+    if (!port) throw new Error('未选择任何串口测色设备。');
 
     const serialMeta = SERIAL_DRIVERS.find((d) => d.id === driverId) || { id: driverId, label: driverId };
     this.emitLog(`已授权 Web Serial 端口，准备以 [${serialMeta.label}] 协议握手...`);

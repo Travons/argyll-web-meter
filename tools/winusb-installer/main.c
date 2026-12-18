@@ -397,9 +397,17 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
                                           254, 286, 130, 36, hWnd, (HMENU)IDC_BTN_REFRESH, NULL, NULL);
             SendMessageW(g_hBtnRefresh, WM_SETFONT, (WPARAM)g_hFont, TRUE);
 
+            HWND hRestoreHint = CreateWindowW(
+                L"STATIC",
+                L"说明：本工具仅在您手动点击后才执行绑定；如需恢复原官方驱动，在设备管理器卸载设备后重新插拔即可。",
+                WS_CHILD | WS_VISIBLE,
+                20, 330, 620, 20, hWnd, NULL, NULL, NULL
+            );
+            SendMessageW(hRestoreHint, WM_SETFONT, (WPARAM)g_hFont, TRUE);
+
             g_hLog = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
                                      WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL,
-                                     20, 336, 620, 128, hWnd, (HMENU)IDC_LOG_EDIT, NULL, NULL);
+                                     20, 356, 620, 114, hWnd, (HMENU)IDC_LOG_EDIT, NULL, NULL);
             SendMessageW(g_hLog, WM_SETFONT, (WPARAM)g_hFont, TRUE);
 
             g_hWnd = hWnd;
@@ -443,7 +451,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             if (failCount == 0 && okCount > 0) {
                 MessageBoxW(
                     hWnd,
-                    L"WinUSB 驱动绑定成功！\n\n现在可以关闭本工具，回到 Chrome 浏览器点击「连接 WebUSB 仪器」。",
+                    L"WinUSB 驱动绑定成功！\n\n现在可以关闭本工具，回到 Chrome 浏览器点击「连接 WebUSB 仪器」。\n（如需恢复原官方驱动，可在设备管理器卸载该设备后重新插拔）",
                     L"绑定完成",
                     MB_OK | MB_ICONINFORMATION
                 );
@@ -480,16 +488,19 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
     icex.dwICC = ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES;
     InitCommonControlsEx(&icex);
 
-    WNDCLASSW wc;
+    WNDCLASSEXW wc;
     memset(&wc, 0, sizeof(wc));
+    wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInstance;
+    wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(1));
+    wc.hIconSm = (HICON)LoadImageW(hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.lpszClassName = L"WebColorMeterWinUsbSetup";
-    RegisterClassW(&wc);
+    RegisterClassExW(&wc);
 
-    RECT rc = { 0, 0, 660, 484 };
+    RECT rc = { 0, 0, 660, 488 };
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     AdjustWindowRect(&rc, style, FALSE);
 

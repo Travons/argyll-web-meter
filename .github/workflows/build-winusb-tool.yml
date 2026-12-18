@@ -36,6 +36,15 @@ jobs:
         with:
           arch: x64
 
+      - name: Configure libwdi for WinUSB-only embedding
+        shell: pwsh
+        run: |
+          $cfg = "third_party/libwdi/msvc/config.h"
+          $content = Get-Content $cfg -Raw
+          $content = $content -replace '(?m)^(\s*#define\s+LIBUSB0_DIR\b)', '// $1'
+          $content = $content -replace '(?m)^(\s*#define\s+LIBUSBK_DIR\b)', '// $1'
+          Set-Content $cfg $content -NoNewline
+
       - name: Build libwdi static library (Release x64)
         shell: cmd
         working-directory: third_party/libwdi

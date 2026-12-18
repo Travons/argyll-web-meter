@@ -4,13 +4,14 @@ import { useInstrumentViewModel } from '@/viewmodels/useInstrumentViewModel';
 
 const appVm = useAppViewModel();
 const instVm = useInstrumentViewModel();
+const logoUrl = `${import.meta.env.BASE_URL || '/'}icon-256.png`;
 </script>
 
 <template>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true" />
+        <img class="brand-logo" :src="logoUrl" alt="Web Color Meter Logo" width="32" height="32" />
         <div class="brand-text">
           <h1>Web Color Meter</h1>
           <span>在线显示测色与色彩精度评估</span>

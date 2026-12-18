@@ -77,21 +77,12 @@ html, body {
 
 .brand { display: flex; align-items: center; gap: 11px; }
 
-.brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: conic-gradient(from 180deg, #dc2626 0deg 120deg, #16a34a 120deg 240deg, #2563eb 240deg 360deg);
-  position: relative;
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: block;
   flex-shrink: 0;
-}
-
-.brand-mark::after {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  border-radius: 50%;
-  background: #ffffff;
 }
 
 .brand-text h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }

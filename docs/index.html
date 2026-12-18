@@ -58,59 +58,79 @@
       </div>
 
       <div class="instrument-grid">
-        <!-- Card 1: i1Display series -->
-        <article id="card-i1d3" class="instrument-card">
+        <!-- Card 1: WebHID -->
+        <article id="card-webhid" class="instrument-card">
           <div>
             <div class="inst-meta">
-              <span class="proto-tag">WebHID · 0x0765:0x5020</span>
+              <span class="proto-pill proto-hid">WebHID · 免换驱动</span>
               <span class="proto-tag">色度计</span>
             </div>
-            <h3 class="inst-card-title">X-Rite i1Display 系列</h3>
-            <p class="inst-card-desc">支持 i1Display Pro / Pro Plus、ColorMunki Display、Calibrite ColorChecker Display 系列。</p>
+            <h3 class="inst-card-title">WebHID 色度计（即插即用）</h3>
+            <p class="inst-card-desc">自动识别并驱动所有基于 USB HID 的显示色度计，Windows / macOS 无需替换驱动。</p>
             <ul class="inst-specs">
-              <li>• 驱动核心：ArgyllCMS <code>i1d3.c</code> (WASM)</li>
-              <li>• 通信方式：WebHID 64 字节报告，免更换系统驱动</li>
-              <li>• 测量能力：高精度三刺激值 XYZ、低暗场亮度测量</li>
+              <li>• <strong>X-Rite / Calibrite</strong>：i1Display Pro / Plus / Studio、ColorMunki Display、ColorChecker Display（已真机验证）</li>
+              <li>• <strong>GretagMacbeth / Lenovo</strong>：Huey、Lenovo W 系列内置色度计</li>
+              <li>• <strong>Hughski</strong>：ColorHug、ColorHug2</li>
             </ul>
           </div>
           <div class="inst-actions">
-            <button id="btn-connect-i1d3" class="btn btn-primary" style="flex:1;">连接 i1Display (WebHID)</button>
+            <button id="btn-connect-webhid" class="btn btn-primary" style="flex:1;">连接 WebHID 色度计</button>
           </div>
         </article>
 
-        <!-- Card 2: i1Pro 3 / Plus -->
-        <article id="card-i1pro3" class="instrument-card">
+        <!-- Card 2: WebUSB -->
+        <article id="card-webusb" class="instrument-card">
           <div>
             <div class="inst-meta">
-              <span class="proto-tag">WebUSB · 0x0765:0x6009</span>
-              <span class="proto-tag">光谱仪</span>
+              <span class="proto-pill proto-usb">WebUSB · 自动识别</span>
+              <span class="proto-tag">光谱仪 &amp; 色度计</span>
             </div>
-            <h3 class="inst-card-title">X-Rite i1Pro 3 / i1Pro 3 Plus</h3>
-            <p class="inst-card-desc">参考级分光光度计，支持发射光点测与 380–730nm 光谱功率分布（SPD）采集。</p>
+            <h3 class="inst-card-title">WebUSB 光谱仪与色度计</h3>
+            <p class="inst-card-desc">直接通过原始 USB 端点驱动主流分光光度计与色度计，自动识别设备型号与光谱能力。</p>
             <ul class="inst-specs">
-              <li>• 驱动核心：ArgyllCMS <code>i1pro3_imp.c</code> (WASM)</li>
-              <li>• 通信方式：WebUSB 原始端点控制（Windows 需 WinUSB）</li>
-              <li>• 测量能力：XYZ + 完整可见光光谱曲线 + 暗电流校准</li>
+              <li>• <strong>X-Rite 光谱仪</strong>：i1Pro 3 / Plus、i1Pro 2 / Eye-One Pro、ColorMunki / i1Studio</li>
+              <li>• <strong>Datacolor 红蜘蛛</strong>：SpyderX、SpyderX2、Spyder (2024)、Spyder 3</li>
+              <li>• <strong>其他</strong>：i1Display 1/2/Smile、DTP94/92、Image Engineering EX1、HCFR</li>
             </ul>
           </div>
           <div class="inst-actions">
-            <button id="btn-connect-i1pro3" class="btn btn-primary" style="flex:1;">连接 i1Pro 3 (WebUSB)</button>
+            <button id="btn-connect-webusb" class="btn btn-primary" style="flex:1;">连接 WebUSB 仪器</button>
+            <button id="btn-connect-i1pro3" class="btn" title="仅筛选 i1Pro 3 / Plus (0x0765:0x6009)">仅筛 i1Pro 3</button>
           </div>
         </article>
 
-        <!-- Card 3: Simulator -->
+        <!-- Card 3: Web Serial -->
+        <article id="card-webserial" class="instrument-card">
+          <div>
+            <div class="inst-meta">
+              <span class="proto-pill proto-ser">Web Serial · 串口 / 蓝牙</span>
+              <span class="proto-tag">参考级光谱仪 &amp; 色度计</span>
+            </div>
+            <h3 class="inst-card-title">Web Serial 串口参考级仪器</h3>
+            <p class="inst-card-desc">通过 USB-FTDI 虚拟串口、蓝牙串口或 RS-232 适配器直连广播/参考级仪器，无需更换 WinUSB。</p>
+            <div class="form-group" style="margin-top:12px;margin-bottom:0;">
+              <label for="select-serial-driver">选择串口仪器型号</label>
+              <select id="select-serial-driver" class="select"></select>
+            </div>
+          </div>
+          <div class="inst-actions">
+            <button id="btn-connect-webserial" class="btn btn-primary" style="flex:1;">选择串口并连接</button>
+          </div>
+        </article>
+
+        <!-- Card 4: Simulator -->
         <article id="card-sim" class="instrument-card">
           <div>
             <div class="inst-meta">
               <span class="proto-tag">Virtual Lab</span>
-              <span class="proto-tag">演示模式</span>
+              <span class="proto-tag">免硬件演示</span>
             </div>
-            <h3 class="inst-card-title">虚拟测色仪（免硬件体验）</h3>
+            <h3 class="inst-card-title">虚拟测色仪（演示与验证）</h3>
             <p class="inst-card-desc">在未插接物理仪器时，模拟真实的广色域显示器响应与 380–730nm 光谱数据，完整体验测色与报告。</p>
             <ul class="inst-specs">
-              <li>• 模拟目标：广色域 WLED/OLED 显示特性与微小白点偏移</li>
-              <li>• 支持切换模拟 i1Pro 3 Plus 光谱仪或 i1Display Pro</li>
-              <li>• 可直接验证序列配置、自动测色流程与 PDF/CGATS 导出</li>
+              <li>• 模拟广色域 WLED/OLED 显示特性、微小白点偏移与黑位亮度</li>
+              <li>• 可切换模拟 i1Pro 3 Plus 光谱仪或 i1Display Pro 色度计</li>
+              <li>• 完整验证序列配置、自动测色与 PDF / CGATS `.ti3` 导出</li>
             </ul>
           </div>
           <div class="inst-actions">
@@ -125,7 +145,7 @@
           <div class="panel-title">
             <span>当前仪器状态与校准</span>
             <div style="display:flex;gap:8px;">
-              <button id="btn-calibrate-dark" class="btn btn-sm" disabled>执行暗电流校准</button>
+              <button id="btn-calibrate-dark" class="btn btn-sm" disabled>执行暗电流/零点校准</button>
               <button id="btn-disconnect" class="btn btn-sm btn-danger" disabled>断开连接</button>
             </div>
           </div>
@@ -144,6 +164,33 @@
           </div>
           <div id="log-console" class="log-console"></div>
         </div>
+      </div>
+
+      <!-- Full Supported Instruments Matrix -->
+      <div class="panel catalog-panel">
+        <div class="panel-title">
+          <span>ArgyllCMS v3.5.0 浏览器全量支持仪器清单（16 个驱动家族 · 30+ 型号）</span>
+          <span style="font-size:11.5px;color:var(--ink-muted);">需桌面版 Chrome / Edge（HTTPS）</span>
+        </div>
+        <div class="table-wrap">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>品牌</th>
+                <th>支持型号</th>
+                <th>类型</th>
+                <th>浏览器接口</th>
+                <th>VID:PID / 端口</th>
+                <th>光谱</th>
+                <th>使用说明</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-table-body"></tbody>
+          </table>
+        </div>
+        <p style="margin:12px 0 0;font-size:12px;color:var(--ink-muted);">
+          注：Datacolor Spyder 2/4/5 因需用户自行从官方软件提取专有固件或校准文件，暂未默认开启；纯反射/条带式纸张测色仪（DTP20/22/41/51、SpectroScan XY、SwatchMate Cube）不支持屏幕发射光测量。
+        </p>
       </div>
     </section>
 
@@ -406,19 +453,24 @@
       </div>
       <p>本工具通过编译自 <strong>ArgyllCMS v3.5.0</strong> 的 WebAssembly 驱动直接与 USB 硬件通信。请使用桌面版 <strong>Chrome / Edge</strong> 并在 <strong>HTTPS</strong> 页面下访问。</p>
 
-      <h4>1. X-Rite i1Display 系列（i1Display Pro / Plus / ColorChecker Display）</h4>
+      <h4>1. WebHID 色度计（i1Display Pro / Plus / ColorChecker、Huey、ColorHug）</h4>
       <ul>
-        <li>使用 <strong>WebHID API</strong>（<code>VID 0x0765 / PID 0x5020</code>）。</li>
-        <li><strong>Windows / macOS</strong>：插上 USB 即可直接点击连接，无需更换任何系统驱动。</li>
-        <li><strong>Linux</strong>：如遇权限拒绝，请添加 udev 规则赋予 <code>0765:5020</code> 普通用户读写权限。</li>
+        <li>使用 <strong>WebHID API</strong>，<strong>Windows / macOS</strong> 插上即可直接点击连接，无需更换任何系统驱动。</li>
+        <li><strong>Linux</strong>：如遇权限拒绝，请添加 udev 规则赋予对应 VID:PID 普通用户读写权限。</li>
       </ul>
 
-      <h4>2. X-Rite i1Pro 3 &amp; i1Pro 3 Plus 光谱仪</h4>
+      <h4>2. WebUSB 光谱仪与色度计（i1Pro 1/2/3、ColorMunki、SpyderX/X2/2024/3、DTP94、EX1 等）</h4>
       <ul>
-        <li>使用 <strong>WebUSB API</strong>（<code>VID 0x0765 / PID 0x6009</code>）。</li>
-        <li><strong>Windows（关键）</strong>：WebUSB 要求设备绑定 <strong>WinUSB</strong> 驱动。如系统已安装 X-Rite 官方驱动，请先停止后台 <em>X-Rite Device Services</em> 服务，并使用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将 i1Pro 3 驱动替换为 <code>WinUSB</code>。</li>
-        <li><strong>macOS / Linux</strong>：请确保未运行占用设备的 X-Rite / i1Profiler 后台程序；Linux 需配置 <code>udev</code> 规则。</li>
-        <li><strong>暗电流校准</strong>：连接 i1Pro 3 后，建议将仪器放回校准底座或盖上防尘盖，点击「执行暗电流校准」后再开始测色。</li>
+        <li>使用 <strong>WebUSB API</strong> 原始端点通信。</li>
+        <li><strong>Windows（关键）</strong>：WebUSB 要求设备绑定 <strong>WinUSB</strong> 驱动。如系统已安装 X-Rite / Datacolor 官方驱动，请先停止后台服务（如 <em>X-Rite Device Services</em>），并用 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> 将设备驱动替换为 <code>WinUSB</code>。</li>
+        <li><strong>macOS / Linux</strong>：请确保未运行占用设备的官方后台程序；Linux 需配置 <code>udev</code> 规则。</li>
+        <li><strong>暗校准</strong>：连接 i1Pro / ColorMunki / SpyderX 等仪器后，建议先放回底座或盖上保护盖点击「执行暗电流/零点校准」。</li>
+      </ul>
+
+      <h4>3. Web Serial 串口仪器（JETI specbos/spectraval、Klein K10-A、Spectrolino）</h4>
+      <ul>
+        <li>使用 <strong>Web Serial API</strong>，通过 FTDI 虚拟串口（VCP）或蓝牙串口直接通信，<strong>无需替换 WinUSB 驱动</strong>。</li>
+        <li>连接时请先在下拉框中选择对应仪器型号，再在浏览器弹窗中选择对应 COM / tty 串口。</li>
       </ul>
 
       <h4>3. 开源许可说明</h4>

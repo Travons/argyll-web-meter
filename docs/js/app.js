@@ -17,7 +17,7 @@ import {
   exportToCsv,
 } from './color-science.js';
 import { SEQUENCE_PRESETS } from './presets.js';
-import { InstrumentManager } from './web-transport.js';
+import { InstrumentManager, SERIAL_DRIVERS, SUPPORTED_CATALOG } from './web-transport.js';
 import {
   renderCie1931Chart,
   renderGammaChart,
@@ -86,8 +86,9 @@ function updateDeviceUI() {
   const chip = $('header-device-chip');
   const chipText = $('header-device-text');
 
-  $('card-i1d3').classList.toggle('connected', manager.mode === 'i1d3');
-  $('card-i1pro3').classList.toggle('connected', manager.mode === 'i1pro3');
+  $('card-webhid').classList.toggle('connected', manager.mode === 'webhid');
+  $('card-webusb').classList.toggle('connected', manager.mode === 'webusb');
+  $('card-webserial').classList.toggle('connected', manager.mode === 'webserial');
   $('card-sim').classList.toggle('connected', Boolean(info?.isSimulated));
 
   if (info) {
@@ -505,10 +506,50 @@ function init() {
     if (e.target === $('guide-modal')) $('guide-modal').classList.remove('active');
   });
 
+  // Populate Web Serial driver selector
+  const serialSel = $('select-serial-driver');
+  SERIAL_DRIVERS.forEach((d) => {
+    const opt = document.createElement('option');
+    opt.value = d.id;
+    opt.textContent = d.label;
+    serialSel.appendChild(opt);
+  });
+
+  // Render full supported instruments catalog table
+  const catalogBody = $('catalog-table-body');
+  if (catalogBody) {
+    catalogBody.innerHTML = SUPPORTED_CATALOG.map((item) => {
+      const pillCls =
+        item.proto === 'WebHID' ? 'proto-hid' :
+        item.proto === 'WebUSB' ? 'proto-usb' : 'proto-ser';
+      return `
+        <tr>
+          <td><strong>${item.brand}</strong></td>
+          <td>${item.models}</td>
+          <td>${item.kind}</td>
+          <td><span class="proto-pill ${pillCls}">${item.proto}</span></td>
+          <td class="mono">${item.vidPid}</td>
+          <td>${item.spectral ? '380–730nm' : 'XYZ'}</td>
+          <td style="color:var(--ink-secondary);">${item.note}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
   // Device connection buttons
-  $('btn-connect-i1d3').addEventListener('click', async () => {
+  $('btn-connect-webhid').addEventListener('click', async () => {
     try {
-      await manager.connectI1Display();
+      await manager.connectWebHID();
+      updateDeviceUI();
+    } catch (e) {
+      manager.log(e.message, 'err');
+      alert(e.message);
+    }
+  });
+
+  $('btn-connect-webusb').addEventListener('click', async () => {
+    try {
+      await manager.connectWebUSB(null, false);
       updateDeviceUI();
     } catch (e) {
       manager.log(e.message, 'err');
@@ -519,6 +560,17 @@ function init() {
   $('btn-connect-i1pro3').addEventListener('click', async () => {
     try {
       await manager.connectI1Pro3(false);
+      updateDeviceUI();
+    } catch (e) {
+      manager.log(e.message, 'err');
+      alert(e.message);
+    }
+  });
+
+  $('btn-connect-webserial').addEventListener('click', async () => {
+    try {
+      const driverId = $('select-serial-driver').value || 'specbos';
+      await manager.connectWebSerial(driverId);
       updateDeviceUI();
     } catch (e) {
       manager.log(e.message, 'err');

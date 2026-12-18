@@ -1,6 +1,6 @@
 /*
- * Exported WASM API for driving X-Rite i1Display Pro (i1d3) and
- * X-Rite i1Pro 3 / i1Pro 3 Plus (i1pro3) from Chrome via WebHID / WebUSB.
+ * Unified Exported WASM API for all browser-capable ArgyllCMS v3.5.0
+ * display colorimeters and spectrophotometers via WebHID, WebUSB, and Web Serial.
  *
  * Licensed under AGPL-3.0 (matching ArgyllCMS v3.5.0).
  */
@@ -26,13 +26,29 @@
 #include "conv.h"
 #include "icoms.h"
 #include "inst.h"
+
+/* All display-capable ArgyllCMS instrument driver headers */
 #include "i1d3.h"
+#include "i1disp.h"
+#include "i1pro.h"
 #include "i1pro3.h"
+#include "munki.h"
+#include "huey.h"
+#include "colorhug.h"
+#include "spyd2.h"
+#include "spydX.h"
+#include "spydX2.h"
+#include "dtp92.h"
+#include "rspec.h"
+#include "ex1.h"
+#include "hcfr.h"
+#include "specbos.h"
+#include "kleink10.h"
+#include "ss.h"
 
 /* Declared in icoms_web.c */
-extern icoms *new_web_icoms(unsigned int vid, unsigned int pid, devType dtype, int is_hid, a1log *log);
+extern icoms *new_web_icoms(unsigned int vid, unsigned int pid, int nep, devType dtype, int port_kind, a1log *log);
 
-/* Global active instrument state */
 static inst *g_inst = NULL;
 static icoms *g_icom = NULL;
 static a1log *g_web_log = NULL;
@@ -64,119 +80,238 @@ EXPORT const char *argyll_get_last_error(void) {
     return g_last_error;
 }
 
+static inst *create_driver_instance(const char *driver_id, icoms *icom, instType *out_itype) {
+    instType itype = instUnknown;
+
+    if (strcmp(driver_id, "i1d3") == 0) {
+        itype = instI1Disp3;
+        *out_itype = itype;
+        return (inst *)new_i1d3(icom, itype);
+    }
+    if (strcmp(driver_id, "huey") == 0) {
+        itype = instHuey;
+        *out_itype = itype;
+        return (inst *)new_huey(icom, itype);
+    }
+    if (strcmp(driver_id, "colorhug") == 0) {
+        itype = instColorHug;
+        *out_itype = itype;
+        return (inst *)new_colorhug(icom, itype);
+    }
+    if (strcmp(driver_id, "colorhug2") == 0) {
+        itype = instColorHug2;
+        *out_itype = itype;
+        return (inst *)new_colorhug(icom, itype);
+    }
+    if (strcmp(driver_id, "i1pro3") == 0) {
+        itype = instI1Pro3;
+        *out_itype = itype;
+        return (inst *)new_i1pro3(icom, itype);
+    }
+    if (strcmp(driver_id, "i1pro2") == 0) {
+        itype = instI1Pro2;
+        *out_itype = itype;
+        return (inst *)new_i1pro(icom, itype);
+    }
+    if (strcmp(driver_id, "i1pro") == 0) {
+        itype = instI1Pro;
+        *out_itype = itype;
+        return (inst *)new_i1pro(icom, itype);
+    }
+    if (strcmp(driver_id, "i1monitor") == 0) {
+        itype = instI1Monitor;
+        *out_itype = itype;
+        return (inst *)new_i1pro(icom, itype);
+    }
+    if (strcmp(driver_id, "munki") == 0) {
+        itype = instColorMunki;
+        *out_itype = itype;
+        return (inst *)new_munki(icom, itype);
+    }
+    if (strcmp(driver_id, "spydx") == 0) {
+        itype = instSpyderX;
+        *out_itype = itype;
+        return (inst *)new_spydX(icom, itype);
+    }
+    if (strcmp(driver_id, "spydx2") == 0) {
+        itype = instSpyderX2;
+        *out_itype = itype;
+        return (inst *)new_spydX2(icom, itype);
+    }
+    if (strcmp(driver_id, "spyd2024") == 0) {
+        itype = instSpyder2024;
+        *out_itype = itype;
+        return (inst *)new_spydX2(icom, itype);
+    }
+    if (strcmp(driver_id, "spyd3") == 0) {
+        itype = instSpyder3;
+        *out_itype = itype;
+        return (inst *)new_spyd2(icom, itype);
+    }
+    if (strcmp(driver_id, "i1disp2") == 0) {
+        itype = instI1Disp2;
+        *out_itype = itype;
+        return (inst *)new_i1disp(icom, itype);
+    }
+    if (strcmp(driver_id, "i1disp1") == 0) {
+        itype = instI1Disp1;
+        *out_itype = itype;
+        return (inst *)new_i1disp(icom, itype);
+    }
+    if (strcmp(driver_id, "smile") == 0) {
+        itype = instSmile;
+        *out_itype = itype;
+        return (inst *)new_i1disp(icom, itype);
+    }
+    if (strcmp(driver_id, "dtp94") == 0) {
+        itype = instDTP94;
+        *out_itype = itype;
+        return (inst *)new_dtp92(icom, itype);
+    }
+    if (strcmp(driver_id, "dtp92") == 0) {
+        itype = instDTP92;
+        *out_itype = itype;
+        return (inst *)new_dtp92(icom, itype);
+    }
+    if (strcmp(driver_id, "ex1") == 0) {
+        itype = instEX1;
+        *out_itype = itype;
+        return (inst *)new_ex1(icom, itype);
+    }
+    if (strcmp(driver_id, "hcfr") == 0) {
+        itype = instHCFR;
+        *out_itype = itype;
+        return (inst *)new_hcfr(icom, itype);
+    }
+    if (strcmp(driver_id, "specbos") == 0) {
+        itype = instSpecbos;
+        *out_itype = itype;
+        return (inst *)new_specbos(icom, itype);
+    }
+    if (strcmp(driver_id, "specbos1201") == 0) {
+        itype = instSpecbos1201;
+        *out_itype = itype;
+        return (inst *)new_specbos(icom, itype);
+    }
+    if (strcmp(driver_id, "specbos2501") == 0) {
+        itype = instSpecbos2501;
+        *out_itype = itype;
+        return (inst *)new_specbos(icom, itype);
+    }
+    if (strcmp(driver_id, "spectraval") == 0) {
+        itype = instSpectraval;
+        *out_itype = itype;
+        return (inst *)new_specbos(icom, itype);
+    }
+    if (strcmp(driver_id, "kleink10") == 0) {
+        itype = instKleinK10;
+        *out_itype = itype;
+        return (inst *)new_kleink10(icom, itype);
+    }
+    if (strcmp(driver_id, "spectrolino") == 0) {
+        itype = instSpectrolino;
+        *out_itype = itype;
+        return (inst *)new_ss(icom, itype);
+    }
+
+    *out_itype = instUnknown;
+    return NULL;
+}
+
 /*
- * Open & initialize X-Rite i1Display Pro / DisplayPro Plus / ColorMunki Display (i1d3)
- * via WebHID.
- * Returns 0 on success, non-zero on error.
+ * Unified instrument open & initialize function.
+ * port_kind: 0 = WebUSB, 1 = WebHID, 2 = Web Serial
  */
-EXPORT int argyll_open_i1d3(unsigned int vid, unsigned int pid) {
+EXPORT int argyll_open_instrument(const char *driver_id, unsigned int vid, unsigned int pid,
+                                  int nep, int port_kind, int high_res) {
     inst_code ev;
     argyll_close();
     ensure_log();
     set_error("");
 
-    g_icom = new_web_icoms(vid ? vid : 0x0765, pid ? pid : 0x5020, instI1Disp3, 1, g_web_log);
-    if (!g_icom) {
-        set_error("Failed to allocate WebHID icoms");
+    if (!driver_id || !*driver_id) {
+        set_error("Missing driver_id");
         return -1;
     }
 
-    g_inst = (inst *)new_i1d3(g_icom, instI1Disp3);
+    g_icom = new_web_icoms(vid, pid, nep, instUnknown, port_kind, g_web_log);
+    if (!g_icom) {
+        set_error("Failed to allocate Web icoms");
+        return -1;
+    }
+
+    instType itype = instUnknown;
+    g_inst = create_driver_instance(driver_id, g_icom, &itype);
     if (!g_inst) {
-        set_error("Failed to create i1d3 driver instance");
+        snprintf(g_last_error, sizeof(g_last_error), "Unsupported driver_id: %s", driver_id);
         argyll_close();
         return -2;
     }
+    g_icom->dtype = itype;
 
     ev = g_inst->init_coms(g_inst, baud_nc, fc_nc, 15.0);
     if (ev != inst_ok) {
-        snprintf(g_last_error, sizeof(g_last_error), "i1d3 init_coms failed: %s (%s)",
-                 g_inst->inst_interp_error(g_inst, ev),
-                 g_inst->interp_error(g_inst, ev));
+        snprintf(g_last_error, sizeof(g_last_error), "%s init_coms failed: %s (%s)",
+                 driver_id,
+                 g_inst->inst_interp_error ? g_inst->inst_interp_error(g_inst, ev) : "",
+                 g_inst->interp_error ? g_inst->interp_error(g_inst, ev) : "");
         argyll_close();
         return (int)ev;
     }
 
     ev = g_inst->init_inst(g_inst);
     if (ev != inst_ok) {
-        snprintf(g_last_error, sizeof(g_last_error), "i1d3 init_inst failed: %s (%s)",
-                 g_inst->inst_interp_error(g_inst, ev),
-                 g_inst->interp_error(g_inst, ev));
+        snprintf(g_last_error, sizeof(g_last_error), "%s init_inst failed: %s (%s)",
+                 driver_id,
+                 g_inst->inst_interp_error ? g_inst->inst_interp_error(g_inst, ev) : "",
+                 g_inst->interp_error ? g_inst->interp_error(g_inst, ev) : "");
         argyll_close();
         return (int)ev;
     }
 
-    /* Set emissive display spot measurement mode */
-    ev = g_inst->set_mode(g_inst, inst_mode_emis_spot);
+    /* Query capabilities to select best emissive spot mode (spectral if supported) */
+    inst_mode cap = inst_mode_none;
+    inst2_capability cap2 = inst2_none;
+    inst3_capability cap3 = inst3_none;
+    if (g_inst->capabilities) {
+        g_inst->capabilities(g_inst, &cap, &cap2, &cap3);
+    }
+
+    inst_mode mode = inst_mode_emis_spot;
+    if (cap & inst_mode_spectral) {
+        mode |= inst_mode_spectral;
+        if (high_res && (cap & inst_mode_highres)) {
+            mode |= inst_mode_highres;
+        }
+    }
+
+    ev = g_inst->set_mode(g_inst, mode);
+    if (ev != inst_ok && (mode & inst_mode_spectral)) {
+        /* Fallback to plain emissive spot if spectral combo not accepted */
+        ev = g_inst->set_mode(g_inst, inst_mode_emis_spot);
+    }
     if (ev != inst_ok) {
-        snprintf(g_last_error, sizeof(g_last_error), "i1d3 set_mode failed: %s",
-                 g_inst->interp_error(g_inst, ev));
+        snprintf(g_last_error, sizeof(g_last_error), "%s set_mode failed: %s",
+                 driver_id,
+                 g_inst->interp_error ? g_inst->interp_error(g_inst, ev) : "");
         argyll_close();
         return (int)ev;
     }
 
-    /* Set software trigger mode */
-    g_inst->get_set_opt(g_inst, inst_opt_trig_prog);
+    if (g_inst->get_set_opt) {
+        g_inst->get_set_opt(g_inst, inst_opt_trig_prog);
+    }
 
     return 0;
 }
 
-/*
- * Open & initialize X-Rite i1Pro 3 / i1Pro 3 Plus (i1pro3) via WebUSB.
- * Returns 0 on success, non-zero on error.
- */
+/* Backward-compatible helpers */
+EXPORT int argyll_open_i1d3(unsigned int vid, unsigned int pid) {
+    return argyll_open_instrument("i1d3", vid ? vid : 0x0765, pid ? pid : 0x5020, 2, 1, 0);
+}
+
 EXPORT int argyll_open_i1pro3(unsigned int vid, unsigned int pid, int high_res) {
-    inst_code ev;
-    argyll_close();
-    ensure_log();
-    set_error("");
-
-    g_icom = new_web_icoms(vid ? vid : 0x0765, pid ? pid : 0x6009, instI1Pro3, 0, g_web_log);
-    if (!g_icom) {
-        set_error("Failed to allocate WebUSB icoms");
-        return -1;
-    }
-
-    g_inst = (inst *)new_i1pro3(g_icom, instI1Pro3);
-    if (!g_inst) {
-        set_error("Failed to create i1pro3 driver instance");
-        argyll_close();
-        return -2;
-    }
-
-    ev = g_inst->init_coms(g_inst, baud_nc, fc_nc, 15.0);
-    if (ev != inst_ok) {
-        snprintf(g_last_error, sizeof(g_last_error), "i1pro3 init_coms failed: %s (%s)",
-                 g_inst->inst_interp_error(g_inst, ev),
-                 g_inst->interp_error(g_inst, ev));
-        argyll_close();
-        return (int)ev;
-    }
-
-    ev = g_inst->init_inst(g_inst);
-    if (ev != inst_ok) {
-        snprintf(g_last_error, sizeof(g_last_error), "i1pro3 init_inst failed: %s (%s)",
-                 g_inst->inst_interp_error(g_inst, ev),
-                 g_inst->interp_error(g_inst, ev));
-        argyll_close();
-        return (int)ev;
-    }
-
-    inst_mode mode = inst_mode_emis_spot | inst_mode_spectral;
-    if (high_res) {
-        mode |= inst_mode_highres;
-    }
-    ev = g_inst->set_mode(g_inst, mode);
-    if (ev != inst_ok) {
-        snprintf(g_last_error, sizeof(g_last_error), "i1pro3 set_mode failed: %s",
-                 g_inst->interp_error(g_inst, ev));
-        argyll_close();
-        return (int)ev;
-    }
-
-    g_inst->get_set_opt(g_inst, inst_opt_trig_prog);
-
-    return 0;
+    return argyll_open_instrument("i1pro3", vid ? vid : 0x0765, pid ? pid : 0x6009, 5, 0, high_res);
 }
 
 /* Return JSON string describing the connected instrument */
@@ -187,7 +322,13 @@ EXPORT const char *argyll_get_info(void) {
     }
     const char *ser = g_inst->get_serial_no ? g_inst->get_serial_no(g_inst) : "";
     const char *name = inst_name(g_inst->dtype);
-    int has_spec = (g_inst->dtype == instI1Pro3) ? 1 : 0;
+    inst_mode cap = inst_mode_none;
+    inst2_capability cap2 = inst2_none;
+    inst3_capability cap3 = inst3_none;
+    if (g_inst->capabilities) {
+        g_inst->capabilities(g_inst, &cap, &cap2, &cap3);
+    }
+    int has_spec = (cap & inst_mode_spectral) ? 1 : 0;
     int needs_cal = (g_inst->needs_calibration && (g_inst->needs_calibration(g_inst) != inst_calt_none)) ? 1 : 0;
 
     snprintf(g_result_json, sizeof(g_result_json),
@@ -199,22 +340,30 @@ EXPORT const char *argyll_get_info(void) {
     return g_result_json;
 }
 
-/* Perform emissive dark calibration (required by i1Pro 3 on dark tile / cap) */
+/* Perform emissive dark / required calibration */
 EXPORT int argyll_calibrate_dark(void) {
     if (!g_inst) {
         set_error("No instrument connected");
         return -1;
     }
+    if (!g_inst->calibrate) return 0;
+
     inst_cal_type calt = inst_calt_em_dark;
+    if (g_inst->needs_calibration) {
+        inst_cal_type needed = g_inst->needs_calibration(g_inst);
+        if (needed != inst_calt_none) {
+            calt = needed;
+        }
+    }
     inst_cal_cond calc = inst_calc_none;
     inst_calc_id_type idtype = inst_calc_id_none;
     char calid[CALIDLEN] = {0};
 
     inst_code ev = g_inst->calibrate(g_inst, &calt, &calc, &idtype, calid);
-    if (ev != inst_ok) {
+    if (ev != inst_ok && ev != inst_unsupported) {
         snprintf(g_last_error, sizeof(g_last_error), "Calibration failed: %s (%s)",
-                 g_inst->inst_interp_error(g_inst, ev),
-                 g_inst->interp_error(g_inst, ev));
+                 g_inst->inst_interp_error ? g_inst->inst_interp_error(g_inst, ev) : "",
+                 g_inst->interp_error ? g_inst->interp_error(g_inst, ev) : "");
         return (int)ev;
     }
     return 0;
@@ -234,8 +383,8 @@ EXPORT const char *argyll_measure_spot(void) {
     if (ev != inst_ok) {
         snprintf(g_result_json, sizeof(g_result_json),
                  "{\"ok\":false,\"error\":\"%s (%s)\",\"code\":%d}",
-                 g_inst->inst_interp_error(g_inst, ev),
-                 g_inst->interp_error(g_inst, ev),
+                 g_inst->inst_interp_error ? g_inst->inst_interp_error(g_inst, ev) : "",
+                 g_inst->interp_error ? g_inst->interp_error(g_inst, ev) : "",
                  (int)ev);
         return g_result_json;
     }

@@ -7,7 +7,7 @@ WASM_SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 mkdir -p "$OUT_DIR"
 
-echo "Building ArgyllCMS v3.5.0 WebAssembly drivers (i1d3 + i1pro3)..."
+echo "Building ArgyllCMS v3.5.0 WebAssembly full display-instrument bundle..."
 
 SRCS=(
   "$WASM_SRC_DIR/icoms_web.c"
@@ -39,14 +39,34 @@ SRCS=(
   "$ARGYLL_DIR/spectro/rspec.c"
   "$ARGYLL_DIR/spectro/xrga.c"
   "$ARGYLL_DIR/spectro/base64.c"
+  # WebHID drivers
   "$ARGYLL_DIR/spectro/i1d3.c"
+  "$ARGYLL_DIR/spectro/huey.c"
+  "$ARGYLL_DIR/spectro/colorhug.c"
+  # WebUSB drivers
   "$ARGYLL_DIR/spectro/i1pro3.c"
   "$ARGYLL_DIR/spectro/i1pro3_imp.c"
+  "$ARGYLL_DIR/spectro/i1pro.c"
+  "$ARGYLL_DIR/spectro/i1pro_imp.c"
+  "$ARGYLL_DIR/spectro/munki.c"
+  "$ARGYLL_DIR/spectro/munki_imp.c"
+  "$ARGYLL_DIR/spectro/spydX.c"
+  "$ARGYLL_DIR/spectro/spydX2.c"
+  "$ARGYLL_DIR/spectro/spyd2.c"
+  "$ARGYLL_DIR/spectro/i1disp.c"
+  "$ARGYLL_DIR/spectro/dtp92.c"
+  "$ARGYLL_DIR/spectro/ex1.c"
+  "$ARGYLL_DIR/spectro/hcfr.c"
+  # Web Serial drivers
+  "$ARGYLL_DIR/spectro/specbos.c"
+  "$ARGYLL_DIR/spectro/kleink10.c"
+  "$ARGYLL_DIR/spectro/ss.c"
+  "$ARGYLL_DIR/spectro/ss_imp.c"
 )
 
 emcc "${SRCS[@]}" \
   -O2 \
-  -DUNIX -DENABLE_USB \
+  -DUNIX -DENABLE_USB -DENABLE_SERIAL -DENABLE_FAST_SERIAL \
   -I"$ARGYLL_DIR/h" \
   -I"$ARGYLL_DIR/numlib" \
   -I"$ARGYLL_DIR/icc" \
@@ -71,4 +91,4 @@ emcc "${SRCS[@]}" \
   -o "$OUT_DIR/argyll-driver.js"
 
 ls -lh "$OUT_DIR/argyll-driver.js" "$OUT_DIR/argyll-driver.wasm"
-echo "WASM build succeeded!"
+echo "Full WASM build succeeded!"

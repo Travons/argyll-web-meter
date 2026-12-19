@@ -430,7 +430,6 @@ export class InstrumentService {
     if (!('hid' in nav)) {
       throw new Error('当前浏览器不支持 WebHID API，请使用桌面版 Chrome 或 Edge (HTTPS 环境)。');
     }
-    await this.disconnect();
     const devices = await nav.hid.requestDevice({
       filters: specificFilters || WEBHID_FILTERS,
     });
@@ -441,6 +440,9 @@ export class InstrumentService {
     if (!match) {
       throw new Error(`未识别的 WebHID 设备 (VID:0x${device.vendorId.toString(16)}, PID:0x${device.productId.toString(16)})`);
     }
+
+    // Only disconnect any previously active instrument AFTER user confirmed a valid new device
+    await this.disconnect();
     this.emitLog(`已授权 WebHID 设备: ${device.productName || match.label} (驱动: ${match.driverId})`);
 
     const mod = await this.ensureWasmLoaded();
@@ -471,7 +473,6 @@ export class InstrumentService {
     if (!('usb' in nav)) {
       throw new Error('当前浏览器不支持 WebUSB API，请使用桌面版 Chrome 或 Edge (HTTPS 环境)。');
     }
-    await this.disconnect();
     let device: any;
     try {
       device = await nav.usb.requestDevice({
@@ -484,6 +485,9 @@ export class InstrumentService {
       throw new Error(`选择 WebUSB 设备失败：${err?.message || String(err)}`);
     }
     if (!device) throw new Error('未选择任何 WebUSB 测色设备。');
+
+    // Disconnect previous instrument only after user selected a device
+    await this.disconnect();
 
     const mod = await this.ensureWasmLoaded();
     const transport = new WebUsbTransport(device);
@@ -531,7 +535,6 @@ export class InstrumentService {
     if (!('serial' in nav)) {
       throw new Error('当前浏览器不支持 Web Serial API，请使用桌面版 Chrome 或 Edge (HTTPS 环境)。');
     }
-    await this.disconnect();
     let port: any;
     try {
       port = await nav.serial.requestPort();
@@ -542,6 +545,8 @@ export class InstrumentService {
       throw new Error(`选择串口设备失败：${err?.message || String(err)}`);
     }
     if (!port) throw new Error('未选择任何串口测色设备。');
+
+    await this.disconnect();
 
     const serialMeta = SERIAL_DRIVERS.find((d) => d.id === driverId) || { id: driverId, label: driverId };
     this.emitLog(`已授权 Web Serial 端口，准备以 [${serialMeta.label}] 协议握手...`);
@@ -701,7 +706,11 @@ export class InstrumentService {
 
   async disconnect(): Promise<void> {
     if (this.wasmModule && this.wasmReady && !this.info?.isSimulated) {
-      try { this.wasmModule.ccall('argyll_close', null, [], []); } catch { /* ignore */ }
+      try {
+        await this.wasmModule.ccall('argyll_close', null, [], [], { async: true });
+      } catch {
+        /* ignore */
+      }
       this.wasmModule.webTransport = undefined;
     }
     if (this.transport) {

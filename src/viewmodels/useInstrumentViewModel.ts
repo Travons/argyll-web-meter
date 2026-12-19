@@ -157,36 +157,39 @@ export function useInstrumentViewModel() {
   async function connectWebHID(): Promise<void> {
     try {
       const info = await instrumentService.connectWebHID();
-      syncFromModel();
       showToast(`已连接 ${info.name}`, 'success');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(msg, 'err');
       showToast(msg, msg.includes('未选择') ? 'info' : 'error', 4500);
+    } finally {
+      syncFromModel();
     }
   }
 
   async function connectWebUSB(): Promise<void> {
     try {
       const info = await instrumentService.connectWebUSB(undefined, false);
-      syncFromModel();
       showToast(`已连接 ${info.name}`, 'success');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(msg, 'err');
       showToast(msg, msg.includes('未选择') ? 'info' : 'error', 5000);
+    } finally {
+      syncFromModel();
     }
   }
 
   async function connectWebSerial(): Promise<void> {
     try {
       const info = await instrumentService.connectWebSerial(selectedSerialDriver.value || 'specbos');
-      syncFromModel();
       showToast(`已连接 ${info.name}`, 'success');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       pushLog(msg, 'err');
       showToast(msg, msg.includes('未选择') ? 'info' : 'error', 4500);
+    } finally {
+      syncFromModel();
     }
   }
 

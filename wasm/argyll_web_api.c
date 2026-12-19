@@ -68,12 +68,19 @@ static void ensure_log(void) {
 
 EXPORT void argyll_close(void) {
     if (g_inst) {
-        if (g_inst->del) g_inst->del(g_inst);
+        inst *inst_to_del = g_inst;
+        /* Every ArgyllCMS instrument driver's del() owns and deletes its p->icom.
+         * Clear both globals first so a re-entrant/subsequent close can never
+         * double-free or dereference a freed icoms pointer. */
         g_inst = NULL;
+        g_icom = NULL;
+        if (inst_to_del->del) inst_to_del->del(inst_to_del);
+        return;
     }
     if (g_icom) {
-        if (g_icom->del) g_icom->del(g_icom);
+        icoms *icom_to_del = g_icom;
         g_icom = NULL;
+        if (icom_to_del->del) icom_to_del->del(icom_to_del);
     }
 }
 

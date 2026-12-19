@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ARGYLL_DIR="${ARGYLL_DIR:-/home/antigravity/Travons/Argyll}"
+ARGYLL_DIR="${ARGYLL_DIR:-/home/antigravity/travons/Argyll}"
 OUT_DIR="$(cd "$(dirname "$0")/.." && pwd)/public/wasm"
 WASM_SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 
